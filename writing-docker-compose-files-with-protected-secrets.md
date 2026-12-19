@@ -14,11 +14,12 @@ Follow every rule. If a rule blocks you, stop and ask.
 6. [Stage 1: the app alone](#6-stage-1-the-app-alone)
 7. [Stage 2: app and Postgres](#7-stage-2-app-and-postgres)
 8. [Stage 3: the full five-container stack](#8-stage-3-the-full-five-container-stack)
-9. [App code the stack expects](#9-app-code-the-stack-expects)
-10. [Run and check](#10-run-and-check)
-11. [WSL notes](#11-wsl-notes)
-12. [Dos and don'ts](#12-dos-and-donts)
-13. [Checklist](#13-checklist)
+9. [Networking between containers](#9-networking-between-containers)
+10. [App code the stack expects](#10-app-code-the-stack-expects)
+11. [Run and check](#11-run-and-check)
+12. [WSL notes](#12-wsl-notes)
+13. [Dos and don'ts](#13-dos-and-donts)
+14. [Checklist](#14-checklist)
 
 ## 1. Versions
 
@@ -44,7 +45,7 @@ This section covers the basics every file must follow.
 - Run `docker compose` (with a space). Never `docker-compose`, the retired v1 tool.
 - Pin every pulled image to an exact tag. Never `latest` or a bare major like `postgres:18`.
 - One concern per service: the app, the worker, the database, the cache. Never two processes in one container.
-- Use the default network. Add `networks:` only when some services must not reach others.
+- Use the default network, and reach other services by service name (section 9). Never switch to the two-network layout without asking the human first.
 - Publish only what you open in a browser, and only on `127.0.0.1`. Databases and caches publish no ports.
 - Every service gets a `healthcheck`, and every `depends_on` uses `condition: service_healthy`.
 - Every service gets `security_opt: [no-new-privileges:true]` and a memory and CPU limit under `deploy.resources.limits`.
@@ -105,7 +106,7 @@ This section is the core of the guide. A secret is a file on the host that Compo
 
 1. Declare each secret once in the top-level `secrets:` block, pointing at a file in `secrets/`.
 2. List it under each service that needs it. Services that don't list it can't see it.
-3. Pass the app the path, never the value: `APP_DATABASE_PASSWORD_FILE: /run/secrets/db_password`. The app reads the file (section 9). Official images do the same with their `*_FILE` variables, such as `POSTGRES_PASSWORD_FILE`.
+3. Pass the app the path, never the value: `APP_DATABASE_PASSWORD_FILE: /run/secrets/db_password`. The app reads the file (section 10). Official images do the same with their `*_FILE` variables, such as `POSTGRES_PASSWORD_FILE`.
 4. For a pulled image with no `*_FILE` variable, mount a config file as a secret instead. Redis reads its password from an ACL file (`--aclfile`), so the password never appears in the command line or `ps`.
 
 Create the secrets once, from the project root:
@@ -510,7 +511,79 @@ What changed from stage 2:
 - **adminer:** in the `dev` profile, so plain `docker compose up` doesn't start it. It's published on `127.0.0.1` only.
 - **api** and **worker** list only the secrets they use and wait for both `db` and `redis` to be healthy.
 
-## 9. App code the stack expects
+## 9. Networking between containers
+
+This section says how the containers find each other, how ports work, and what to do when a service restarts. Everything here runs on one machine.
+
+**Reach other services by service name.** Compose puts every service on one network and gives each a DNS name equal to its service name. The api reaches Postgres at `db:5432` and Redis at `redis:6379`.
+
+- Never use `localhost` or `127.0.0.1` inside a container to reach another service. Inside a container, localhost is that container itself, so the connection fails. This is why the settings in section 10 default to `db` and `redis`, not `localhost`.
+- Don't set `container_name`, hard-code IP addresses, or use `links:`. The service name is all you need.
+- To reach something running on your own machine from a container, use `host.docker.internal`. Docker Desktop provides it; with Docker Engine inside WSL, add `extra_hosts: ["host.docker.internal:host-gateway"]` to that service.
+
+**Ports.** `"127.0.0.1:8000:8000"` reads as host address, host port, container port: the host side comes first.
+
+- Publishing a port is only for you, on the host. Containers talk to each other on the container port (`db:5432`) and need nothing published.
+- Databases and caches publish nothing. To look at the database, use Adminer (`--profile dev`) or `docker compose exec db psql -U todo todo`.
+- Two services can't publish the same host port. Change the first number, never the container port.
+
+**First start versus later restarts.** `depends_on` with `condition: service_healthy` only orders the first `docker compose up`. If Postgres or Redis is slow or restarts later, nothing waits for it. So the app must open every connection with retry and backoff, using `connect_with_retry` from section 10 in the lifespan, and let its database pool reconnect. Never use a fixed `sleep`.
+
+**Default: one network.** Keep the default network. For a local stack of your own code and pinned official images it is enough, and it is the simplest to debug.
+
+**Optional: two networks. Ask the human before switching.** Stop and ask first, and say what changes. In this layout `db`, `redis` and `worker` sit on an internal `backend` network that has no internet access and can't be reached from `frontend`; `api` and `adminer` join both, because they publish ports and need the database.
+
+```mermaid
+flowchart LR
+  you[Your browser] --> api
+  you --> adminer
+  subgraph frontend
+    api
+    adminer
+  end
+  subgraph backend [backend, internal]
+    db[(db)]
+    redis[(redis)]
+    worker
+  end
+  api --> db
+  api --> redis
+  adminer --> db
+  worker --> db
+  worker --> redis
+```
+
+If the human says yes, add these keys to the stage 3 file (keep everything else as it is):
+
+```yaml
+services:
+  api:
+    networks:
+      - frontend
+      - backend
+  worker:
+    networks:
+      - backend
+  db:
+    networks:
+      - backend
+  redis:
+    networks:
+      - backend
+  adminer:
+    networks:
+      - frontend
+      - backend
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+```
+
+What it costs: a service only on `backend` can't reach the internet, so a worker that calls an outside API must also join `frontend`. A service that publishes a port must be on a network that isn't internal. The stage 3 file with these keys added passes `docker compose config`.
+
+## 10. App code the stack expects
 
 This section shows the small additions to the FastAPI app that the stack relies on. All of it passes the strict ruff, ty and pytest settings from the README.
 
@@ -537,15 +610,59 @@ class Settings(BaseSettings):
 
     app_name: str = "todo-api"
     shows_api_docs: bool = False
-    database_host: str = "localhost"
+    database_host: str = "db"
     database_name: str = "todo"
     database_user: str = "todo"
     database_password_file: Path = Path("/run/secrets/db_password")
-    redis_host: str = "localhost"
+    redis_host: str = "redis"
     redis_password_file: Path = Path("/run/secrets/redis_password")
 ```
 
-Call `read_secret(settings.database_password_file)` where you build the database connection. It returns a `SecretStr`, which prints as `**********`, so it can't leak into logs by accident.
+The hosts default to the service names `db` and `redis`, so a missing setting still points at the right container instead of `localhost`. Call `read_secret(settings.database_password_file)` where you build the database connection. It returns a `SecretStr`, which prints as `**********`, so it can't leak into logs by accident.
+
+Wrap every connection the lifespan opens in `connect_with_retry`, so the app survives a database or cache that starts slowly. `src/todo_api/retry.py`:
+
+```python
+"""Retry a connection with backoff, for services that start or restart after the app."""
+
+from collections.abc import Awaitable, Callable
+
+import anyio
+
+
+async def connect_with_retry[T](
+    connect: Callable[[], Awaitable[T]],
+    *,
+    attempts: int = 10,
+    first_delay: float = 0.5,
+    max_delay: float = 10.0,
+) -> T:
+    """Call connect until it succeeds, doubling the wait after each failure.
+
+    Args:
+        connect: An async function that opens the connection.
+        attempts: How many times to try before giving up.
+        first_delay: Seconds to wait after the first failure.
+        max_delay: The longest wait between tries.
+
+    Raises:
+        OSError: The last connection error, if every attempt fails.
+
+    """
+    delay = first_delay
+    for attempt in range(1, attempts + 1):
+        try:
+            return await connect()
+        except OSError:
+            if attempt == attempts:
+                raise
+            await anyio.sleep(delay)
+            delay = min(delay * 2, max_delay)
+    msg = "attempts must be at least 1"
+    raise ValueError(msg)
+```
+
+For example: `engine_connection = await connect_with_retry(open_database)`, where `open_database` is your async function that connects.
 
 The `api` healthcheck calls `GET /health`. `src/todo_api/health.py`, included in `create_app()` with `app.include_router(health_router)`:
 
@@ -593,7 +710,7 @@ if __name__ == "__main__":
     anyio.run(run)
 ```
 
-A test for the secret reader, with a fake value:
+Tests for the secret reader, with a fake value, and for the retry helper:
 
 ```python
 from pathlib import Path
@@ -607,7 +724,43 @@ def test_read_secret_strips_the_trailing_newline(tmp_path: Path) -> None:
     assert read_secret(secret_file).get_secret_value() == "FAKEFAKEFAKE-test-password"
 ```
 
-## 10. Run and check
+```python
+import pytest
+
+from todo_api.retry import connect_with_retry
+
+pytestmark = pytest.mark.anyio
+
+
+class FlakyConnection:
+    def __init__(self, failures: int) -> None:
+        self.failures_left = failures
+        self.calls = 0
+
+    async def connect(self) -> str:
+        self.calls += 1
+        if self.failures_left > 0:
+            self.failures_left -= 1
+            msg = "connection refused"
+            raise ConnectionRefusedError(msg)
+        return "connected"
+
+
+async def test_connect_with_retry_succeeds_when_the_service_comes_up_late() -> None:
+    flaky = FlakyConnection(failures=2)
+    result = await connect_with_retry(flaky.connect, first_delay=0)
+    assert result == "connected"
+    assert flaky.calls == 3
+
+
+async def test_connect_with_retry_raises_when_every_attempt_fails() -> None:
+    flaky = FlakyConnection(failures=5)
+    with pytest.raises(ConnectionRefusedError, match="connection refused"):
+        await connect_with_retry(flaky.connect, attempts=3, first_delay=0)
+    assert flaky.calls == 3
+```
+
+## 11. Run and check
 
 This section gives the commands, in the order to use them.
 
@@ -622,7 +775,7 @@ This section gives the commands, in the order to use them.
 
 Run `docker compose config` after every change to `compose.yaml`. It fails on a bad key or a missing required setting. Its output shows `environment:` values, which is one more reason they must never hold secrets. `docker compose down -v` also deletes the named volumes, and with them the database; only use it when you mean to.
 
-## 11. WSL notes
+## 12. WSL notes
 
 This section covers what differs on Windows with WSL.
 
@@ -631,11 +784,11 @@ This section covers what differs on Windows with WSL.
 - `127.0.0.1:8000` in WSL is reachable from your Windows browser at `http://localhost:8000`.
 - Save files with Linux line endings (LF). A secret file with a Windows line ending carries a stray carriage return into the password.
 
-## 12. Dos and don'ts
+## 13. Dos and don'ts
 
 - ✅ Pin every image tag, and build your own code from a Dockerfile with a named `target`.
 - ✅ Pass secrets as files under `/run/secrets`, and pass the app the path.
-- ✅ Give every service a healthcheck, and wait on `service_healthy`.
+- ✅ Give every service a healthcheck, wait on `service_healthy`, and still retry connections with backoff.
 - ✅ Run your own containers as non-root, read-only, with all capabilities dropped.
 - ✅ Commit `.env.example`; keep `.env` and `secrets/` out of git and out of images.
 - ✅ Use `FAKEFAKEFAKE` in every fake secret for tests and CI.
@@ -644,16 +797,19 @@ This section covers what differs on Windows with WSL.
 - ❌ Don't put secrets in `environment:`, `.env`, build args, `ENV`, `command:` or logs.
 - ❌ Don't publish database or cache ports, or any port on `0.0.0.0`.
 - ❌ Don't use a fixed `sleep` or plain `depends_on` instead of healthchecks.
-- ❌ Don't add custom networks, privileged mode or host networking without a clear need and the human's yes.
+- ❌ Don't use `localhost` inside a container to reach another service; use its service name.
+- ❌ Don't switch to the two-network layout, or add privileged mode or host networking, without the human's yes.
 
-## 13. Checklist
+## 14. Checklist
 
 - [ ] The file is `compose.yaml`, starts with `name:`, and has no `version:`.
 - [ ] Every pulled image has an exact tag; local services use `build:` with a `target`.
 - [ ] Every service has a healthcheck, resource limits and `no-new-privileges`.
 - [ ] Every `depends_on` uses `condition: service_healthy`.
 - [ ] Your own services run as a non-root user, `read_only`, with `cap_drop: [ALL]`.
-- [ ] Only browser-facing ports are published, on `127.0.0.1`.
+- [ ] Only browser-facing ports are published, on `127.0.0.1`; services reach each other by service name and container port.
+- [ ] The app opens database and cache connections with retry and backoff.
+- [ ] The stack uses the default network, unless the human said yes to the two-network layout.
 - [ ] Every secret is a file in `secrets/`, declared in `secrets:`, read from `/run/secrets`.
 - [ ] No secret value appears in `docker compose config` output, the Dockerfile or the image.
 - [ ] `.env` and `secrets/` are in `.gitignore` and `.dockerignore`; `.env.example` is committed.
