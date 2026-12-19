@@ -1,0 +1,12 @@
+# .gitleaks.toml
+title = "gitleaks config: default rules, FAKEFAKEFAKE test values allowed"
+
+[extend]
+# Keep all of gitleaks' built-in rules.
+useDefault = true
+
+[[allowlists]]
+description = "Fake secrets in tests must contain FAKEFAKEFAKE"
+# With no regexTarget set, the regex is checked against the secret gitleaks found,
+# not the whole line, so a real secret on the same line is still caught.
+regexes = ['''FAKEFAKEFAKE''']
