@@ -1,0 +1,126 @@
+# Gitleaks install and setup on WSL
+
+This guide installs gitleaks on WSL (Ubuntu) from the official release binary, then sets it up to block secrets from being committed. It covers four things: installing a pinned, checksum-verified binary; a `.gitleaks.toml` that lets test fixtures through when their fake secrets contain `FAKEFAKEFAKE`; a git pre-commit hook that scans every commit; and how to scan a repo by hand.
+
+Version used: **gitleaks 8.30.1** (latest release as of 2026-12-19).
+
+## Contents
+
+1. [Install the release binary](#1-install-the-release-binary)
+2. [Add the config file](#2-add-the-config-file)
+3. [Add the pre-commit hook](#3-add-the-pre-commit-hook)
+4. [Scan by hand](#4-scan-by-hand)
+5. [Dos and don'ts](#5-dos-and-donts)
+
+## 1. Install the release binary
+
+This step downloads the release, checks it against the published checksums, and puts `gitleaks` on your `PATH`. Run it in your WSL shell. It needs `curl`, `tar` and `sha256sum`, which Ubuntu ships with.
+
+```bash
+GITLEAKS_VERSION=8.30.1
+cd "$(mktemp -d)"
+curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+sha256sum --ignore-missing -c "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+```
+
+The last command must print `gitleaks_8.30.1_linux_x64.tar.gz: OK`. If it prints anything else, stop and don't install. As a second check, the SHA-256 of the 8.30.1 x64 archive is:
+
+```text
+551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+```
+
+Then unpack it and install it for your user:
+
+```bash
+tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+mkdir -p "$HOME/.local/bin"
+install -m 0755 gitleaks "$HOME/.local/bin/gitleaks"
+```
+
+Ubuntu's `~/.profile` adds `~/.local/bin` to `PATH` when the folder exists, but only at login. If `command -v gitleaks` prints nothing, add it yourself and reload:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+source "$HOME/.bashrc"
+```
+
+Check the install. It should report version 8.30.1:
+
+```bash
+gitleaks --version
+```
+
+On an ARM machine (`uname -m` prints `aarch64`), use `linux_arm64` in place of `linux_x64` in the file names above, and skip the second check, since that hash is for x64 only.
+
+## 2. Add the config file
+
+This step adds a `.gitleaks.toml` at the root of your repo. It keeps every built-in gitleaks rule and adds one exception: a finding is ignored when the secret itself contains `FAKEFAKEFAKE`.
+
+The rule for tests is simple: any fake password, secret or API key a test needs must contain `FAKEFAKEFAKE`, for example:
+
+```python
+FAKE_API_KEY = "sk-test-FAKEFAKEFAKE-0000"
+```
+
+Save this as `.gitleaks.toml` and commit it:
+
+```toml
+# .gitleaks.toml
+title = "gitleaks config: default rules, FAKEFAKEFAKE test values allowed"
+
+[extend]
+# Keep all of gitleaks' built-in rules.
+useDefault = true
+
+[[allowlists]]
+description = "Fake secrets in tests must contain FAKEFAKEFAKE"
+# With no regexTarget set, the regex is checked against the secret gitleaks found,
+# not the whole line, so a real secret on the same line is still caught.
+regexes = ['''FAKEFAKEFAKE''']
+```
+
+Gitleaks reads `.gitleaks.toml` from the folder it scans, so every command below picks it up when you run it from the repo root.
+
+## 3. Add the pre-commit hook
+
+This step adds a plain git hook (no extra framework) that scans what you've staged before every commit. If it finds a secret, the commit stops.
+
+From the repo root:
+
+```bash
+cat > .git/hooks/pre-commit <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+exec gitleaks git --pre-commit --staged --redact --verbose
+HOOK
+chmod +x .git/hooks/pre-commit
+```
+
+What the flags do: `--pre-commit --staged` scans only the staged changes, `--redact` hides the secret in the output, and `--verbose` shows the file, line and rule for each finding.
+
+Git doesn't copy hooks when a repo is cloned, so run this once in every clone. If `gitleaks` isn't on `PATH`, the hook fails and the commit stops, which is the safe default.
+
+## 4. Scan by hand
+
+These commands scan without committing. Run them from the repo root.
+
+| What to scan | Command |
+|---|---|
+| Staged changes, same as the hook | `gitleaks git --pre-commit --staged --redact -v` |
+| Full git history | `gitleaks git --redact -v` |
+| Files on disk, including untracked ones | `gitleaks dir --redact -v .` |
+| Full history, saved as a JSON report | `gitleaks git --redact --report-path gitleaks-report.json` |
+
+Each command exits with code 1 when it finds a leak and 0 when it doesn't. Keep any report file out of git, since it lists where secrets were found.
+
+## 5. Dos and don'ts
+
+- ✅ Pin the version and check the checksum every time you install or upgrade.
+- ✅ Put `FAKEFAKEFAKE` inside every fake password, secret or API key in tests.
+- ✅ Run `gitleaks git --redact -v` once on an existing repo before you trust the hook, since the hook only looks at new commits.
+- ✅ Treat a found secret as leaked: rotate it, then remove it.
+- ❌ Don't commit with `git commit --no-verify`; it skips the hook.
+- ❌ Don't widen the allowlist (paths, other words, `regexTarget = "line"`) to make a finding go away.
+- ❌ Don't use `gitleaks:allow` comments to wave through a real-looking value; give it `FAKEFAKEFAKE` instead.
+- ❌ Don't use git-secrets for this; gitleaks is the tool for these repos.

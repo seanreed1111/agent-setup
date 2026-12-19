@@ -12,6 +12,7 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 |---|---|
 | `AGENTS.md` | The agent instructions (this branch's version). |
 | `README.md` | This file. |
+| `gitleaks-install-instructions.md` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
 
 Nothing else: no code, no `pyproject.toml`, no CI, no sample feature files.
 
