@@ -12,6 +12,7 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 |---|---|
 | `AGENTS.md` | The agent instructions (this branch's version). |
 | `README.md` | This file. |
+| `writing-docker-compose-files-with-protected-secrets.md` | How to write modern Docker Compose files with secrets kept out of images, env vars and git, built up from one container to a five-container stack. |
 | `building-async-fastapi-backends.md` | How to build a small, well-structured async FastAPI backend: fixed layout, lifespan and dependencies, httpx2, and HTTP tests from feature files. |
 | `writing-pytest-tests-from-gherkin-features.md` | How to turn an approved feature file into strong pytest tests: exact asserts, traceability, fixtures, parametrize and proving red first. |
 | `create-gherkin-features.md` | How to write Gherkin feature files, get them approved, and turn each scenario into a plain pytest test. |
