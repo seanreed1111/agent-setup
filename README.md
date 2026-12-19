@@ -51,9 +51,123 @@ Differences from v1:
 
 ## How to use it
 
-1. Copy `AGENTS.md` into the root of your Python project.
-2. Make sure your project has a `pyproject.toml` that pins the tools above and holds their config (ruff rules, ty settings, pytest options). AGENTS.md assumes this file exists and that it bans things like `typing.cast`, `print` and `TODO`. No `pyproject.toml` is included on this branch.
-3. Point your coding agent at the repo. Agents that read `AGENTS.md` pick it up on their own; for others, tell the agent to read it before every task.
+There's no `pyproject.toml` on this branch. AGENTS.md expects one that pins the tools above and turns on strict ruff, ty and pytest settings, so set up a new project like this (tested with uv 0.11.32):
+
+1. Create the project with a `src/` layout, on Python 3.12:
+
+   ```bash
+   uv init --package --python 3.12 my-app
+   cd my-app
+   ```
+
+2. Add the pinned dev tools:
+
+   ```bash
+   uv add --dev pytest==9.2.0 ruff==0.17.8 ty==1.5.0
+   ```
+
+3. Copy this branch's `AGENTS.md` into the project root.
+
+4. Remove the generated hello-world, because its `print` fails the lint. Delete the `[project.scripts]` table from `pyproject.toml`, then empty the package file:
+
+   ```bash
+   : > src/my_app/__init__.py
+   ```
+
+5. Paste the strict tool settings below at the end of `pyproject.toml`.
+
+6. Add one smoke test, because pytest fails when it finds no tests. Save this as `tests/test_smoke.py`:
+
+   ```python
+   import importlib
+
+
+   def test_package_imports_when_installed() -> None:
+       assert importlib.import_module("my_app").__name__ == "my_app"
+   ```
+
+7. Run the gate. It should end with `1 passed`:
+
+   ```bash
+   uv run ruff format . && uv run ruff check . && uv run ty check && uv run pytest --maxfail=1
+   ```
+
+8. Point your coding agent at the project. Agents that read `AGENTS.md` pick it up on their own; for others, tell the agent to read it before every task.
+
+<details>
+<summary>Strict tool settings for <code>pyproject.toml</code> (step 5)</summary>
+
+```toml
+# ---------------------------------------------------------------- ruff ----
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# Strategy: everything on, then a short list of justified ignores.
+# Chosen over a curated set because weak agents exploit any gap; with ALL the
+# only way to relax a rule is an edit to this file, which AGENTS.md forbids.
+select = ["ALL"]
+ignore = [
+    "COM812",  # trailing commas: conflicts with `ruff format` (ruff docs)
+    "ISC001",  # implicit string concat: conflicts with `ruff format` (ruff docs)
+    "D203",    # incompatible with D211 (no blank line before class docstring)
+    "D213",    # incompatible with D212 (summary on first docstring line)
+    "D100",    # module docstrings: noise for small modules
+    "D104",    # package __init__ docstrings: same reason
+    "D105",    # magic-method docstrings: __eq__ etc. are self-describing
+    "D107",    # __init__ docstrings: document the class instead
+    "CPY001",  # per-file copyright headers: the repo LICENSE file covers it
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101",     # pytest uses bare assert
+    "PLR2004",  # literal expected values are fine in tests
+    "D",        # test names are the documentation
+    "INP001",   # tests/ is not a package
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.cast".msg = "Narrow the type with isinstance (raise on mismatch); do not cast."
+
+# ------------------------------------------------------------------ ty ----
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.rules]
+# Every rule is an error, including rules that are off or warn-only by
+# default (unsound-return, unsound-assignment, possibly-missing-attribute,
+# missing-override-decorator, non-exhaustive-match, deprecated, ...).
+all = "error"
+
+[tool.ty.analysis]
+# `# type: ignore` stops working. The only suppression is
+# `# ty: ignore[rule-name]`, and a bare `# ty: ignore` is itself an error
+# (blanket-ignore-comment). Unused suppressions are errors too.
+respect-type-ignore-comments = false
+
+[tool.ty.terminal]
+error-on-warning = true
+
+# -------------------------------------------------------------- pytest ----
+[tool.pytest]
+# pytest 9 reads this native-TOML table.
+# strict = strict_config + strict_markers + strict_xfail + strict_parametrization_ids
+strict = true
+testpaths = ["tests"]
+addopts = ["-ra", "--import-mode=importlib"]
+filterwarnings = ["error"]  # any warning fails the run
+```
+
+</details>
 
 ## Branches in this repo
 
