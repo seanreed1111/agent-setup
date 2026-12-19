@@ -1,3 +1,8 @@
+---
+name: create-gherkin-features
+description: Read this when your task adds or changes user-visible behavior and you must write a Gherkin `.feature` file, get it approved, and turn it into plain pytest tests (uses only pytest, no pytest-bdd). Also read it when a human asks for a feature file, scenarios or acceptance criteria. Skip it for internal refactors, helpers, parsing details, bug fixes with no new behavior, or anything only a unit test would cover (section 1 decides this).
+---
+
 # Creating Gherkin feature files
 
 This guide says how to write a Gherkin feature file that describes a feature in plain language, get it approved, and turn it into plain pytest tests. It uses only pytest: the feature file is for people to read and approve, and the tests are written from it by hand, so no pytest-bdd or other extra dependency is needed.
@@ -26,6 +31,8 @@ This section helps you decide whether something belongs in a feature file at all
 | Flows through the public API | One class or function in isolation |
 
 If no one outside the team would ever read the scenario, it's a unit test. Don't check the same thing in both places.
+
+Boundaries of a business rule (below, at and above a limit) go in the feature file, as `Examples` rows (section 4). Exhaustive or internal edge cases go in plain pytest.
 
 ## 2. Where the files go
 
@@ -83,6 +90,77 @@ Feature: Cart total
 - **3 to 7 steps** per scenario, counting the `Background`.
 - **Domain words:** use the words the project already uses for things, not new synonyms.
 - **Readable by a non-programmer:** every step should make sense to someone who has never seen the code.
+- **Independent:** a scenario never depends on another scenario or on run order. Each becomes its own pytest test.
+
+### What each keyword is for
+
+- `Given` sets up state. It never triggers the behavior under test.
+- `When` is one action.
+- `Then` states an observable result. It never performs an action.
+
+### Naming a scenario
+
+Name the condition and the outcome: `Scenario: Discount code is rejected after it expires`. Never "Test 1" or "User tries a code". The test name and docstring come from this name.
+
+### Bad and good
+
+Implementation details:
+
+```gherkin
+# Bad
+When the checkout endpoint receives a POST with the cart id
+# Good
+When I check out
+```
+
+Several behaviors in one scenario (split it into one scenario per behavior):
+
+```gherkin
+# Bad
+When I add an item
+And I remove an item
+And I apply a code
+Then everything works
+```
+
+Vague input and result:
+
+```gherkin
+# Bad
+When I search for something
+Then I see some results
+# Good
+When I search for "laptop"
+Then I see a list of laptops
+```
+
+### Boundary cases
+
+For each rule the feature touches, write one `Examples` row for every case below that applies. Use a `Scenario Outline` so this stays short.
+
+| The rule has | Cover |
+|---|---|
+| A boolean flag | Both states. The `Then` also says the opposite behavior does not happen. |
+| A numeric threshold | Below, at and above it |
+| A range | Below the minimum, at the minimum, inside, at the maximum, above the maximum |
+| A collection | Empty, one item, many items |
+| A text input | Empty, whitespace only, and at and over any length limit |
+| A state change | Each allowed change, plus one disallowed change that is refused |
+
+```gherkin
+Scenario Outline: Free shipping starts at 5000 cents
+  Given a cart totaling <total> cents
+  When I ask for the shipping cost
+  Then the shipping cost is <shipping> cents
+
+  Examples:
+    | total | shipping |
+    | 4999  | 500      |
+    | 5000  | 0        |
+    | 5001  | 0        |
+```
+
+If a rule has no boundary of these kinds, don't invent one.
 
 ## 5. Background, Rule and Scenario Outline
 
@@ -162,6 +240,8 @@ This module passes the strict ruff, ty and pytest settings from the README, with
 This section is the checklist for the feature file and its tests.
 
 1. Read the feature file aloud. It should make sense to someone who has never seen the code.
+   - Every scenario has one `When`, a name that states condition and outcome, and no vague words such as "something", "some" or "properly".
+   - Every threshold, range, flag, collection and text input the feature touches has its boundary rows (section 4).
 2. Every scenario has exactly one test, named from the scenario, with the exact scenario name in its docstring.
 3. Every step line appears as a comment in its test.
 4. Every test failed before the code was written, for the reason you expected.
@@ -173,6 +253,8 @@ This section is the checklist for the feature file and its tests.
 - ✅ Describe what the user gets, in domain words.
 - ✅ Keep one rule per scenario and 3 to 7 steps.
 - ✅ Use a Scenario Outline for a few boundary cases, and plain parametrized pytest for long tables.
+- ✅ Test both sides of every boundary, not only the happy path.
+- ❌ Don't put two behaviors in one scenario, or make one scenario depend on another.
 - ❌ Don't put UI details, URLs, SQL or class names in steps.
 - ❌ Don't change an approved feature file without the human's yes.
 - ❌ Don't add pytest-bdd or another dependency for this; the tests are plain pytest.

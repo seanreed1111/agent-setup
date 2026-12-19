@@ -1,3 +1,8 @@
+---
+name: writing-docker-compose-files-with-protected-secrets
+description: Read this when you write or change a compose.yaml, Dockerfile, .dockerignore or .env.example, add a service such as Postgres or Redis, pass passwords or keys to containers, set healthchecks or ports, or connect containers to each other. It covers pinned images, secrets as files under /run/secrets, hardening, and the app code the stack expects. Skip it for app code with no container change (see building-async-fastapi-backends.md).
+---
+
 # Writing Docker Compose files with protected secrets
 
 This guide tells a coding agent how to write simple, modern Docker Compose files that keep passwords and keys out of the image, the environment and git. It builds one stack up in three stages, from the FastAPI app in `building-async-fastapi-backends.md` alone to five containers: two built from local code and three pulled from registries. Every `compose.yaml` here passes `docker compose config`.

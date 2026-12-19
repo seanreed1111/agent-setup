@@ -17,6 +17,7 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 | `writing-pytest-tests-from-gherkin-features.md` | How to turn an approved feature file into strong pytest tests: exact asserts, traceability, fixtures, parametrize and proving red first. |
 | `create-gherkin-features.md` | How to write Gherkin feature files, get them approved, and turn each scenario into a plain pytest test. |
 | `gitleaks-install-instructions.md` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
+| `python-exception-handling-best-practices.md` | How to raise, catch, chain, log and test errors in async code, and where domain errors become HTTP codes, with a worked example that passes the gate. |
 
 Nothing else: no code, no `pyproject.toml`, no CI, no sample feature files.
 

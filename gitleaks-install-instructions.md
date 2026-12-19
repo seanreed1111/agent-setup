@@ -1,3 +1,8 @@
+---
+name: gitleaks-install-instructions
+description: Read this when you install or upgrade gitleaks on WSL, add a .gitleaks.toml or a pre-commit hook that scans for secrets, scan a repo by hand, or handle a gitleaks finding. Also read it when a test, fixture or example needs a fake password, token or API key (it must contain FAKEFAKEFAKE). Skip it for any other task.
+---
+
 # Gitleaks install and setup on WSL
 
 This guide installs gitleaks on WSL (Ubuntu) from the official release binary, then sets it up to block secrets from being committed. It covers four things: installing a pinned, checksum-verified binary; a `.gitleaks.toml` that lets test fixtures through when their fake secrets contain `FAKEFAKEFAKE`; a git pre-commit hook that scans every commit; and how to scan a repo by hand.

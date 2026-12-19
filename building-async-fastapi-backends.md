@@ -1,3 +1,8 @@
+---
+name: building-async-fastapi-backends
+description: Read this when you build or change a FastAPI backend: adding a resource, route, schema, service, repository, settings field, lifespan object or outbound httpx2 call, or testing endpoints through HTTP. It fixes the file layout, the rules for each layer, async rules, pinned versions and a full worked example. Skip it for non-web Python code, CLIs and libraries, and for Docker work (see writing-docker-compose-files-with-protected-secrets.md).
+---
+
 # Building async FastAPI backends
 
 This guide tells a coding agent how to build a small, well-structured async backend with FastAPI. It gives one fixed layout, the rules for each layer, how to test through HTTP with the Gherkin to plain pytest flow from `create-gherkin-features.md` and `writing-pytest-tests-from-gherkin-features.md`, and a complete worked example that passes the strict gate.

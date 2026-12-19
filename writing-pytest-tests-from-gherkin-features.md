@@ -1,3 +1,8 @@
+---
+name: writing-pytest-tests-from-gherkin-features
+description: Read this when you have a feature file the human approved and must write its pytest tests, or when you review or fix such tests. It covers one test per scenario, strong asserts, Background fixtures, Scenario Outline parametrize, where fakes are allowed, and proving tests fail before code exists. Skip it before the feature file is approved (read create-gherkin-features.md first), and for plain unit tests with no feature file.
+---
+
 # Writing pytest tests from Gherkin feature files
 
 This guide tells a coding agent how to turn an approved feature file into pytest tests that actually prove the behavior. It picks up where `create-gherkin-features.md` stops: that guide covers writing the feature file and the basic mapping, and this one covers making each test strong.
