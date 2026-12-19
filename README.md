@@ -12,6 +12,7 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 |---|---|
 | `AGENTS.md` | The agent instructions (this branch's version). |
 | `README.md` | This file. |
+| `building-async-fastapi-backends.md` | How to build a small, well-structured async FastAPI backend: fixed layout, lifespan and dependencies, httpx2, and HTTP tests from feature files. |
 | `writing-pytest-tests-from-gherkin-features.md` | How to turn an approved feature file into strong pytest tests: exact asserts, traceability, fixtures, parametrize and proving red first. |
 | `create-gherkin-features.md` | How to write Gherkin feature files, get them approved, and turn each scenario into a plain pytest test. |
 | `gitleaks-install-instructions.md` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
