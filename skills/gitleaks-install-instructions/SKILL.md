@@ -82,6 +82,43 @@ git add .gitleaks.toml
 
 Use the file as it is. Add repo-specific rules only at the end, and never remove the Mistral rules or the allowlist markers. The bundled file is a copy of the owner's base config, and so is this repo's own `.gitleaks.toml`; keep both identical to it.
 
+### The `[extend]` block is required
+
+Every `.gitleaks.toml` must start with this block, right after `title`:
+
+```toml
+[extend]
+useDefault = true
+```
+
+It makes the file **add to** gitleaks' built-in config instead of replacing it, in both directions:
+
+- **Detection rules:** all of gitleaks' built-in rules (OpenAI, Anthropic, GitHub, AWS and hundreds more), plus the file's own rules (the two Mistral rules).
+- **Exclusions (allowlists):** all of gitleaks' built-in exclusions, plus the file's own (`FAKEFAKEFAKE`).
+
+Without `[extend]`, gitleaks uses **only** what is written in the file. Every built-in rule is gone, and only the Mistral rules are left, so OpenAI, GitHub and AWS keys go through.
+
+A scan of test files with keys in them (gitleaks 8.30.1) shows the difference:
+
+| File | With `[extend]` | Without `[extend]` |
+|---|---|---|
+| `src/app.py` with a GitHub token | caught (built-in `github-pat` rule) | missed: there's no GitHub rule in the file |
+| `src/m.py` with a Mistral key | caught (the file's Mistral rule) | caught (the file's Mistral rule) |
+| `node_modules/x/a.js` with a GitHub token | skipped by a built-in exclusion | missed |
+| `package-lock.json` with a GitHub token | skipped by a built-in exclusion | missed |
+| `vendor/b.py` with a GitHub token | caught: `vendor/` isn't a built-in exclusion | missed |
+
+The file never mentions `node_modules` or lock files, yet they were skipped: the built-in exclusions are inherited. They are gitleaks' choice and can change when you upgrade. To see exactly what is inherited, read `config/gitleaks.toml` in the gitleaks repo at the pinned version.
+
+Check that a config extends the defaults before you trust it:
+
+```bash
+python3 -c "import tomllib; print(tomllib.load(open('.gitleaks.toml', 'rb')).get('extend', {}).get('useDefault'))"
+# expect: True
+```
+
+If it prints anything other than `True`, stop: the config replaces the defaults instead of extending them.
+
 Gitleaks reads `.gitleaks.toml` from the folder it scans, so every command below picks it up when you run it from the repo root.
 
 ## 3. Add the pre-commit hook
@@ -123,6 +160,7 @@ Each command exits with code 1 when it finds a leak and 0 when it doesn't. Keep 
 - ✅ Run `gitleaks git --redact -v` once on an existing repo before you trust the hook, since the hook only looks at new commits.
 - ✅ Treat a found secret as leaked: rotate it, then remove it.
 - ❌ Don't commit with `git commit --no-verify`; it skips the hook.
+- ❌ Don't remove or change the `[extend]` block (`useDefault = true`) in any `.gitleaks.toml`; without it every built-in rule is gone.
 - ❌ Don't widen the allowlist (paths, other words, `regexTarget = "line"`) to make a finding go away.
 - ❌ Don't use `gitleaks:allow` comments to wave through a real-looking value; give it `FAKEFAKEFAKE` instead.
 - ❌ Don't use git-secrets for this; gitleaks is the tool for these repos.
