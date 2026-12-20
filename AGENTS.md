@@ -60,6 +60,13 @@ pin a version from memory: `uv add` picks the latest. Pin or cap a version only 
 verified compatibility reason, and say why in your report. `uv run python -c` and
 `uv run python -m pydoc` are allowed for the lookups in section 5.
 
+**Never install a package any way except `uv add`.** That bans `pip install`,
+`uv pip install`, `python -m pip install`, `pipx install`, `uv tool install` and
+`conda install`, whatever the reason: a missing import, a failing test or a tip from
+documentation. Those commands change `.venv` without changing `pyproject.toml` and `uv.lock`,
+so the code works on your machine and breaks everywhere else. If an import is missing, stop
+and ask (section 3, item 7).
+
 | Purpose | Command |
 |---|---|
 | Install / sync deps | `uv sync` |
@@ -243,6 +250,13 @@ ruff and ty enforce type hints, no `Any`, no `typing.cast`, absolute imports, an
      once in the lifespan. Never pass `autocommit=` to a session or sessionmaker.
    - Raw SQL goes through `text("...")` with bound parameters. Never pass a plain string to
      `execute`.
+10. **RAG projects: config goes through pydantic-settings.** In a RAG (retrieval-augmented
+    generation) project, all settings come from one `BaseSettings` subclass in
+    `src/<package>/settings.py`, built once and passed in. Use Pydantic v2 only
+    (`model_validate`, `model_dump`, `ConfigDict`, `field_validator`). Never `class Config`,
+    `@validator`, `.dict()` or `pydantic.v1`. Never read `os.environ` or `os.getenv` outside
+    that class. Secrets are `SecretStr` and still come only through the wrappers in section 1.
+    Check every name against the installed version first (section 5).
 
 ## 5. Third-party packages: check the installed version, not your memory
 
