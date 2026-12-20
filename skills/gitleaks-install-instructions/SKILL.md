@@ -5,7 +5,7 @@ description: Read this when you install or upgrade gitleaks on WSL, add a .gitle
 
 # Gitleaks install and setup on WSL
 
-This guide installs gitleaks on WSL (Ubuntu) from the official release binary, then sets it up to block secrets from being committed. It covers four things: installing a pinned, checksum-verified binary; a `.gitleaks.toml` that lets test fixtures through when their fake secrets contain `FAKEFAKEFAKE`; a git pre-commit hook that scans every commit; and how to scan a repo by hand.
+This guide installs gitleaks on WSL (Ubuntu) from the official release binary, then sets it up to block secrets from being committed. It covers four things: installing a pinned, checksum-verified binary; a `.gitleaks.toml` (bundled as `gitleaks.toml`) that adds Mistral key rules and lets test fixtures through when their fake secrets contain `FAKEFAKEFAKE`; a git pre-commit hook that scans every commit; and how to scan a repo by hand.
 
 Version used: **gitleaks 8.30.1** (latest release as of 2026-12-19).
 
@@ -60,30 +60,27 @@ On an ARM machine (`uname -m` prints `aarch64`), use `linux_arm64` in place of `
 
 ## 2. Add the config file
 
-This step adds a `.gitleaks.toml` at the root of your repo. It keeps every built-in gitleaks rule and adds one exception: a finding is ignored when the secret itself contains `FAKEFAKEFAKE`.
+This step adds a `.gitleaks.toml` at the root of your repo. The config is bundled with this skill as [`gitleaks.toml`](gitleaks.toml). It does three things:
 
-The rule for tests is simple: any fake password, secret or API key a test needs must contain `FAKEFAKEFAKE`, for example:
+- keeps every built-in gitleaks rule (Anthropic, OpenAI, GitHub, AWS and hundreds more);
+- adds two Mistral rules, which gitleaks doesn't have built in: current keys that start with `mstrl` (no fixed length), and the older 32-character keys when they sit next to the word `mistral`;
+- lets a finding through when the secret itself contains `FAKEFAKEFAKE`, between the `--- BEGIN FAKE-KEY ALLOWLIST ---` and `--- END FAKE-KEY ALLOWLIST ---` markers.
+
+The rule for tests is simple: any fake password, secret or API key a test needs must contain `FAKEFAKEFAKE`. Keep the provider's real shape (prefix, length, characters) and fill the rest with random characters, for example:
 
 ```python
-FAKE_API_KEY = "sk-test-FAKEFAKEFAKE-0000"
+FAKE_OPENAI_KEY = "sk-proj-Q7vLm2XcR9tB4nWFAKEFAKEFAKEe8YhJ3kPz6sDa1UoGi5fTbN0qVwZr"
+FAKE_MISTRAL_KEY = "mstrlK4vQ9xT2bLmFAKEFAKEFAKEp7RzW3nYc8HdJ5"
 ```
 
-Save this as `.gitleaks.toml` and commit it:
+Copy the bundled file to your repo root and commit it:
 
-```toml
-# .gitleaks.toml
-title = "gitleaks config: default rules, FAKEFAKEFAKE test values allowed"
-
-[extend]
-# Keep all of gitleaks' built-in rules.
-useDefault = true
-
-[[allowlists]]
-description = "Fake secrets in tests must contain FAKEFAKEFAKE"
-# With no regexTarget set, the regex is checked against the secret gitleaks found,
-# not the whole line, so a real secret on the same line is still caught.
-regexes = ['''FAKEFAKEFAKE''']
+```bash
+cp skills/gitleaks-install-instructions/gitleaks.toml .gitleaks.toml
+git add .gitleaks.toml
 ```
+
+Use the file as it is. Add repo-specific rules only at the end, and never remove the Mistral rules or the allowlist markers. The bundled file is a copy of the owner's base config, and so is this repo's own `.gitleaks.toml`; keep both identical to it.
 
 Gitleaks reads `.gitleaks.toml` from the folder it scans, so every command below picks it up when you run it from the repo root.
 

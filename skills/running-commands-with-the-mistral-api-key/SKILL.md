@@ -66,7 +66,7 @@ Check it without printing it:
 
 ```bash
 stat -c '%a %n' ~/.config/mistral ~/.config/mistral/api_key   # expect 700 and 600
-wc -c < ~/.config/mistral/api_key                            # expect 33 (32 characters plus a newline)
+wc -c < ~/.config/mistral/api_key                            # expect more than 25; keys have no fixed length
 ```
 
 Never put the key in a `.env` file, in `~/.bashrc` or in any file inside a repo.
@@ -158,7 +158,7 @@ import pytest
 from my_app.settings import MISSING_KEY_MESSAGE, require_mistral_key
 
 # Fake key in Mistral's shape; FAKEFAKEFAKE lets it through the gitleaks hooks.
-FAKE_KEY = "Xq7Lm2Rc9tB4nWFAKEFAKEFAKEe8YhJ3"  # 32 letters and digits, like a real key
+FAKE_KEY = "mstrlK4vQ9xT2bLmFAKEFAKEFAKEp7RzW3nYc8HdJ5"  # mstrl prefix, like a current key
 
 
 def test_returns_key_when_wrapper_set_it(monkeypatch: pytest.MonkeyPatch) -> None:

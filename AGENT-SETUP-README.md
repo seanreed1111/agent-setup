@@ -28,6 +28,7 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 | `skills/uv-project-setup/` | The owner's uv rules: `uv init` with Hatchling, Python 3.12+, src layout, tests inside `src/`, dependencies changed only through uv. |
 | `skills/running-commands-with-the-openai-api-key/settings.py` | The pydantic-settings module that guide uses: reads `OPENAI_API_KEY` from the environment only and exits with a fix message when it is missing. Copy it into `src/<pkg>/`. |
 | `skills/running-commands-with-the-mistral-api-key/settings.py` | The Mistral version of that module: reads `MISTRAL_API_KEY` from the environment only. Copy it into `src/<pkg>/`. |
+| `skills/gitleaks-install-instructions/gitleaks.toml` | The gitleaks config that guide uses: gitleaks' built-in rules plus Mistral key rules, with `FAKEFAKEFAKE` test keys allowed. Copy it to the repo root as `.gitleaks.toml`. |
 
 The guides are agent-neutral skills, one folder each under `skills/` with a `SKILL.md` and frontmatter; see `skills/README.md`.
 
