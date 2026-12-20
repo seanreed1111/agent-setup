@@ -2,6 +2,10 @@
 
 Rules for coding agents in this repo. Read all of it before every task.
 
+Task guides live in `skills/<name>/SKILL.md`. Before a task, read only the frontmatter
+(`name` and `description`) of each one, for example `head -5 skills/*/SKILL.md`, and open
+the full guide only when its description matches your task. See `skills/README.md`.
+
 ## Hard rules
 
 1. Work in this order and never skip ahead: feature file, human approval, failing tests, code.
@@ -10,8 +14,9 @@ Rules for coding agents in this repo. Read all of it before every task.
 3. Get the full gate green before every commit. Fix the code, never the check.
 4. Never change an approved feature file. Never edit, skip or delete a test you did not
    write in this cycle. Never write code that only exists to make a specific test pass.
-5. Never edit an off-limits file (section 6), add a dependency or add a suppression comment
-   without a yes from the human. For a dependency, name it, its version and why.
+5. Never edit an off-limits file (section 6) or add a suppression comment without a yes
+   from the human. You may add or remove a dependency yourself, but only with `uv add` or
+   `uv remove` (section 1), and you name it and say why in your report.
 6. If anything is unclear, or a rule blocks you, stop and ask. Stopping is always allowed
    and never counts as failing.
 7. Never read secret locations: `~/.config/`, `~/.ssh/`, `~/.aws/`, `~/.netrc`, `.env*`
@@ -28,15 +33,18 @@ Rules for coding agents in this repo. Read all of it before every task.
 10. Never change a package's version to make your code fit. Make the code fit the locked
     version. If you think the version itself is the problem, stop and ask.
 
-Starter Stack (pinned in `pyproject.toml`, verified 2026-12-19): Python 3.12+, uv 0.11.32,
-ruff 0.17.8, ty 1.5.0, pytest 9.2.0. All tool config lives in `pyproject.toml`.
+Starter Stack: Python 3.12+, uv, ruff, ty and pytest, each at the latest version on the day
+the project is created. Versions are never pinned by hand: `uv.lock` records what is
+installed. All tool config lives in `pyproject.toml`.
 
 ## 1. Commands
 
 Always go through `uv run`. Never call `pip`, `uv pip`, `python`, `pytest`, `ruff` or `ty`
-directly. To change dependencies, ask the human (Hard rule 5); only an approved `uv add`
-or `uv remove` may change them. `uv run python -c` and `uv run python -m pydoc` are allowed
-for the lookups in section 5.
+directly. To change dependencies, run `date +%F` (Hard rule 8), then `uv add <pkg>`,
+`uv add --dev <pkg>` or `uv remove <pkg>`. Never edit the dependency lists by hand, and never
+pin a version from memory: `uv add` picks the latest. Pin or cap a version only for a
+verified compatibility reason, and say why in your report. `uv run python -c` and
+`uv run python -m pydoc` are allowed for the lookups in section 5.
 
 | Purpose | Command |
 |---|---|
@@ -51,7 +59,7 @@ for the lookups in section 5.
 | Lint, auto-fix safe issues | `uv run ruff check --fix .` |
 | Type check | `uv run ty check` |
 | All tests, stop at first failure | `uv run pytest --maxfail=1` |
-| One feature's tests | `uv run pytest tests/test_<feature>.py` |
+| One feature's tests | `uv run pytest src/<package>/tests/test_<feature>.py` |
 | Size of your change | `git diff --shortstat HEAD` |
 
 **The gate** is these four, in order, all passing with zero errors and zero warnings:
@@ -65,15 +73,17 @@ uv run ruff format . && uv run ruff check . && uv run ty check && uv run pytest 
 Finish and commit one feature before starting the next.
 
 1. **Restate.** Write the task in one sentence and its acceptance criteria as a checklist.
-   List the files you expect to touch. If you cannot write clear criteria, stop and ask.
+   List the files you expect to touch, with a count, and estimate the changed lines. If the
+   estimate is over the size limit (section 2, step 7), propose a split before you start
+   (see "Sizing a cycle" below). If you cannot write clear criteria, stop and ask.
    List every third-party package the change will import, each with its locked version
    from `uv tree --depth 1` (section 5, step 1).
-2. **Feature file.** Write `tests/features/<feature>.feature`: one `Feature`, one `Scenario`
+2. **Feature file.** Write `src/<package>/tests/features/<feature>.feature`: one `Feature`, one `Scenario`
    per acceptance criterion, each in plain `Given` / `When` / `Then` steps a non-programmer
    can read. Write no tests and no code yet.
 3. **Review.** Show the human the feature file and stop. Wait for an explicit approval.
    If they ask for changes, make them and ask again.
-4. **Red.** Write `tests/test_<feature>.py` from the approved file, with one plain pytest
+4. **Red.** Write `src/<package>/tests/test_<feature>.py` from the approved file, with one plain pytest
    test per scenario (example below). If the function under test does not exist, add only
    its typed signature with `raise NotImplementedError` as the body. Run the tests. Every
    scenario must fail because the behavior is missing, not because of an import error or
@@ -81,12 +91,31 @@ Finish and commit one feature before starting the next.
 5. **Green.** Write the smallest real change that makes one scenario pass. Repeat for each.
    Check every third-party import and call with section 5 before you write it.
 6. **Gate.** Run the gate. Re-run all of it after every fix until it is fully green.
-7. **Check size.** Run `git diff --shortstat HEAD`. The limit is **3 source files** and
-   **150 changed lines**, tests and feature files included. Over it? Stop and ask.
+7. **Check size.** Run `git diff --shortstat HEAD`. The hard limit is **5 files** and
+   **500 changed lines**, tests and feature files included. The bookkeeping files do not
+   count: `docs/steps_log.md`, `docs/DECISIONS.md` and the issue tracker's export (such as
+   `.beads/issues.jsonl`). Over it? Stop and propose a split. Never shrink the change to fit.
 8. **Commit.** `git add` only the files you changed, then
    `git commit -m "<type>: <what changed>"` (type: `feat`, `fix`, `test`, `refactor`, `docs`).
    Never use `--no-verify`. Do not push unless told to.
 9. **Report** with the template in section 8, then stop and wait.
+
+### Sizing a cycle
+
+Small cycles keep each commit readable on its own. These rules apply to every cycle:
+
+1. **One module and its tests per cycle**, as the guideline. Two modules share a cycle only
+   when one has no behavior to test without the other, such as an interface and its first
+   implementation.
+2. **Plan before code.** When a piece of work needs several cycles, write out the next few
+   (typically three) as steps in `docs/steps_log.md`, each with its files and estimated size,
+   and show the human before starting the first. the `steps-log-and-decisions-log` skill in
+   `agent-setup/skills/` has the format.
+3. **Split, never cram.** Clean code and good architecture come first. Never merge modules,
+   drop tests, shorten names, skip error handling or otherwise distort the design to stay
+   under the limit. Split at a responsibility boundary instead.
+4. **Keep commits to one concern.** Planning-only changes to the logs, and release chores
+   such as a README update before a push, go in their own commits.
 
 A feature file and its tests:
 
@@ -99,7 +128,7 @@ Feature: Cart total
 ```
 
 ```python
-"""Tests for tests/features/cart_total.feature."""
+"""Tests for src/<package>/tests/features/cart_total.feature."""
 
 from my_app.cart import cart_total
 
@@ -147,8 +176,12 @@ ruff and ty enforce type hints, no `Any`, no `typing.cast`, absolute imports, an
    Mention it in your report instead.
 4. **Approved suppressions only.** When the human approves one, name the rule and give a
    reason: `# noqa: PLC0415 - import must follow env patching`.
-5. **Layout.** Code in `src/<package>/`. Feature files in `tests/features/<feature>.feature`.
-   One test module per feature file: `tests/test_<feature>.py`. One test per scenario,
+5. **Layout.** Code in `src/<package>/`. Never create a top-level `tests/` folder: tests live
+   inside the package, in a `tests/` folder next to the code they test (`src/<package>/tests/`
+   for the package itself, `src/<package>/<module>/tests/` for a subpackage). Every `tests/`
+   folder has an `__init__.py` and is excluded from the build in `pyproject.toml`. Feature files in
+   `src/<package>/tests/features/<feature>.feature`. One test module per feature file:
+   `src/<package>/tests/test_<feature>.py`. One test per scenario,
    named `test_<scenario_in_snake_case>`, with `Scenario: <exact name>` as its docstring and
    each `Given` / `When` / `Then` line copied as a comment above the code that does it.
 6. **Mocks must match the real API.** Never use a bare `Mock()` or `MagicMock()` for a
@@ -223,8 +256,8 @@ and the line of output or source that told you the right call.
 
 Do not edit these unless the human asks for that exact change:
 
-- `pyproject.toml` `[tool.*]` sections and `[dependency-groups]`
-- `uv.lock` (changes only through an approved `uv add` or `uv remove`)
+- `pyproject.toml` `[tool.*]` sections
+- `uv.lock` and the dependency lists in `pyproject.toml` (change only through `uv add` or `uv remove`)
 - CI and hook config (`.github/`, pre-commit)
 - `AGENTS.md`
 - `docs/library-notes.md` (suggest additions in your report's Notes line instead)
@@ -250,10 +283,12 @@ A feature is done only when every box is true:
 - [ ] The full gate passes with no warnings.
 - [ ] No approved feature file, and no test you did not write this cycle, was changed.
 - [ ] No code exists only to make a specific test pass.
-- [ ] No off-limits file, dependency or suppression changed without a yes.
+- [ ] No off-limits file or suppression changed without a yes. Every dependency change was
+      made with `uv add` or `uv remove`, and the report names each one and why.
 - [ ] Every third-party import and call was checked against the locked version with the
       commands in section 5, and no test mocks a third-party object without `autospec`.
-- [ ] Within 3 source files and 150 lines, or the human approved more.
+- [ ] Within 5 files and 500 changed lines, bookkeeping files not counted, with no design
+      distorted to fit.
 - [ ] One commit with a clear message and nothing unrelated in it.
 
 Report in this shape, pasting real command output:

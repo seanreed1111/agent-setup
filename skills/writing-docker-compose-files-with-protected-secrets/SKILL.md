@@ -1,11 +1,11 @@
 ---
 name: writing-docker-compose-files-with-protected-secrets
-description: Read this when you write or change a compose.yaml, Dockerfile, .dockerignore or .env.example, add a service such as Postgres or Redis, pass passwords or keys to containers, set healthchecks or ports, or connect containers to each other. It covers pinned images, secrets as files under /run/secrets, hardening, and the app code the stack expects. Skip it for app code with no container change (see building-async-fastapi-backends.md).
+description: Read this when you write or change a compose.yaml, Dockerfile, .dockerignore or .env.example, add a service such as Postgres or Redis, pass passwords or keys to containers, set healthchecks or ports, or connect containers to each other. It covers pinned images, secrets as files under /run/secrets, hardening, and the app code the stack expects. Skip it for app code with no container change (see building-async-fastapi-backends).
 ---
 
 # Writing Docker Compose files with protected secrets
 
-This guide tells a coding agent how to write simple, modern Docker Compose files that keep passwords and keys out of the image, the environment and git. It builds one stack up in three stages, from the FastAPI app in `building-async-fastapi-backends.md` alone to five containers: two built from local code and three pulled from registries. Every `compose.yaml` here passes `docker compose config`.
+This guide tells a coding agent how to write simple, modern Docker Compose files that keep passwords and keys out of the image, the environment and git. It builds one stack up in three stages, from the FastAPI app in `building-async-fastapi-backends` alone to five containers: two built from local code and three pulled from registries. Every `compose.yaml` here passes `docker compose config`.
 
 Follow every rule. If a rule blocks you, stop and ask.
 
@@ -90,7 +90,7 @@ secrets/
 **/__pycache__/
 .pytest_cache/
 .ruff_cache/
-tests/
+**/tests/
 ```
 
 `.env.example`:
@@ -126,7 +126,7 @@ chmod 644 secrets/*
 
 The folder is `700` so only you can open it on the host. The files are `644` because the containers run as their own users and read them through the mount.
 
-For tests and CI, use fake values that contain `FAKEFAKEFAKE`, such as `printf 'FAKEFAKEFAKE-ci-db-password' > secrets/db_password.txt`, so gitleaks lets them through (see `gitleaks-install-instructions.md`).
+For tests and CI, use fake values that contain `FAKEFAKEFAKE`, such as `printf 'FAKEFAKEFAKE-ci-db-password' > secrets/db_password.txt`, so gitleaks lets them through (see `gitleaks-install-instructions`).
 
 Never put a secret value:
 

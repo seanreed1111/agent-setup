@@ -5,7 +5,7 @@ description: Read this when you raise, catch, wrap or log errors, write a custom
 
 # Python exception handling
 
-This guide tells a coding agent how to raise, catch and test errors in these repos. It fits the async FastAPI layout in `building-async-fastapi-backends.md` and the strict ruff, ty and pytest settings from the README, and ends with a worked example that passes the gate.
+This guide tells a coding agent how to raise, catch and test errors in these repos. It fits the async FastAPI layout in `building-async-fastapi-backends` and the strict ruff, ty and pytest settings from the README, and ends with a worked example that passes the gate.
 
 Follow every rule. If a rule blocks you, stop and ask.
 
@@ -103,7 +103,7 @@ This section keeps the original cause visible.
 This section makes sure resources are closed when something fails.
 
 - Open files, clients, connections and locks with `with` or `async with`. They close even when an error is raised.
-- Build long-lived objects (an `httpx2.AsyncClient`, a database engine) in the lifespan with `async with`, as `building-async-fastapi-backends.md` shows. Don't close them in `except` blocks by hand.
+- Build long-lived objects (an `httpx2.AsyncClient`, a database engine) in the lifespan with `async with`, as `building-async-fastapi-backends` shows. Don't close them in `except` blocks by hand.
 - Use `finally` only for cleanup that has no context manager. Never `return` from `finally`: it throws the error away.
 
 ## 7. Async code
@@ -113,7 +113,7 @@ This section covers what is different inside `async def`.
 - Cancellation is an exception. When a request is cancelled or a timeout fires, anyio raises a cancellation error that is a `BaseException`, not an `Exception`. `except Exception` lets it through, which is what you want; never catch it and carry on.
 - Put a time limit on outside calls with `with anyio.fail_after(seconds):`. When time runs out, it raises `TimeoutError`. Catch that where you can answer it, for example by raising a domain error.
 - anyio task groups always raise an `ExceptionGroup` that holds every task's error. Catch one kind out of it with `except* SomeError as group:`, or let the group go up. `return`, `break` and `continue` aren't allowed inside an `except*` block.
-- Never retry with `time.sleep`. Use `await anyio.sleep(...)`, or the `connect_with_retry` helper from `writing-docker-compose-files-with-protected-secrets.md`.
+- Never retry with `time.sleep`. Use `await anyio.sleep(...)`, or the `connect_with_retry` helper from `writing-docker-compose-files-with-protected-secrets`.
 
 ## 8. Logging
 
@@ -149,7 +149,7 @@ This section says how to prove the errors work.
 - When a `Then` says nothing changed, assert the state after the block.
 - Make outside failures happen with a fake at the boundary, such as an `httpx2.MockTransport` handler that returns a 500 or raises `httpx2.ConnectError`. Never mock the code under test.
 - Through HTTP, check the status code and the whole body: `response.json() == {"detail": "todo 99 not found"}`.
-- Any fake secret in a test contains `FAKEFAKEFAKE` (see `gitleaks-install-instructions.md`).
+- Any fake secret in a test contains `FAKEFAKEFAKE` (see `gitleaks-install-instructions`).
 
 ## 11. Worked example
 
@@ -308,7 +308,7 @@ async def run_forever(job: Callable[[], Awaitable[None]]) -> None:
 
 Cancellation still stops this loop, because anyio's cancellation error isn't an `Exception`.
 
-`tests/test_weather_client.py`, plain unit tests (no feature file, so no step comments):
+`src/todo_api/tests/test_weather_client.py`, plain unit tests (no feature file, so no step comments):
 
 ```python
 import httpx2

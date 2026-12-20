@@ -12,26 +12,33 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 |---|---|
 | `AGENTS.md` | The agent instructions (this branch's version). |
 | `AGENT-SETUP-README.md` | This file. |
-| `writing-docker-compose-files-with-protected-secrets.md` | How to write modern Docker Compose files with secrets kept out of images, env vars and git, built up from one container to a five-container stack. |
-| `building-async-fastapi-backends.md` | How to build a small, well-structured async FastAPI backend: fixed layout, lifespan and dependencies, httpx2, and HTTP tests from feature files. |
-| `create-gherkin-features.md` | Step 1 of the feature flow: how to write a Gherkin feature file, check it, and get the human's approval. Stops at approval. |
-| `writing-pytest-tests-from-gherkin-features.md` | Step 2 of the feature flow: how to turn an approved feature file into strong plain pytest tests, with stubs, exact asserts and proof that every test fails first. |
-| `gitleaks-install-instructions.md` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
-| `python-exception-handling-best-practices.md` | How to raise, catch, chain, log and test errors in async code, and where domain errors become HTTP codes, with a worked example that passes the gate. |
-| `running-commands-with-the-openai-api-key.md` | How to give the OpenAI API key to one command at a time with the `with-openai` wrapper, keep it away from the agent, and make commands fail fast with the fix when the wrapper is missing. |
-| `settings.py` | The pydantic-settings module that guide uses: reads `OPENAI_API_KEY` from the environment only and exits with a fix message when it is missing. Copy it into `src/<pkg>/`. |
+| `skills/README.md` | Index of the skills and how an agent reads them. |
+| `skills/writing-docker-compose-files-with-protected-secrets/` | How to write modern Docker Compose files with secrets kept out of images, env vars and git, built up from one container to a five-container stack. |
+| `skills/building-async-fastapi-backends/` | How to build a small, well-structured async FastAPI backend: fixed layout, lifespan and dependencies, httpx2, and HTTP tests from feature files. |
+| `skills/create-gherkin-features/` | Step 1 of the feature flow: how to write a Gherkin feature file, check it, and get the human's approval. Stops at approval. |
+| `skills/writing-pytest-tests-from-gherkin-features/` | Step 2 of the feature flow: how to turn an approved feature file into strong plain pytest tests, with stubs, exact asserts and proof that every test fails first. |
+| `skills/steps-log-and-decisions-log/` | How to set up and keep `docs/steps_log.md` and `docs/DECISIONS.md`: skeletons, status and prose rules, clickable contents lists with a script that rebuilds them, and the step sizing rules. |
+| `skills/gitleaks-install-instructions/` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
+| `skills/python-exception-handling-best-practices/` | How to raise, catch, chain, log and test errors in async code, and where domain errors become HTTP codes, with a worked example that passes the gate. |
+| `skills/running-commands-with-the-openai-api-key/` | How to give the OpenAI API key to one command at a time with the `with-openai` wrapper, keep it away from the agent, and make commands fail fast with the fix when the wrapper is missing. |
+| `skills/design-execution-sequence/` | A prompt-as-skill that turns a requirements document into an ordered execution sequence of small steps. Writes no code. |
+| `skills/docling-ingestion-steps/` | The exact files for the rag-101 PDF ingestion stage (Docling conversion with a cache, chunking by section, folder ingestion), in three small cycles. |
+| `skills/uv-project-setup/` | The owner's uv rules: `uv init` with Hatchling, Python 3.12+, src layout, tests inside `src/`, dependencies changed only through uv. |
+| `skills/running-commands-with-the-openai-api-key/settings.py` | The pydantic-settings module that guide uses: reads `OPENAI_API_KEY` from the environment only and exits with a fix message when it is missing. Copy it into `src/<pkg>/`. |
 
-Nothing else: no other code, no `pyproject.toml`, no CI, no sample feature files.
+The guides are agent-neutral skills, one folder each under `skills/` with a `SKILL.md` and frontmatter; see `skills/README.md`.
+
+Also in the repo: `vectorstore.py`, a sample module the docling guide refers to, and two example `pyproject` files, `pyproject-small.toml` (the strict tool settings every guide assumes) and `pyproject-large.toml` (the same settings plus a banned-API list of old library calls). There is no CI and there are no sample feature files.
 
 ## Tech stack at a glance
 
-The AGENTS.md on this branch tells the agent to use these tools, at the versions it lists:
+The AGENTS.md on this branch tells the agent to use these tools, each at the latest version on the day the project is created (never pinned by hand; `uv.lock` records the result):
 
 - **Python 3.12+**: the target language.
-- **uv 0.11.32**: installs dependencies and runs every command (`uv run ...`), so the agent never calls `pip` or `python` directly.
-- **ruff 0.17.8**: formatting and linting.
-- **ty 1.5.0**: type checking.
-- **pytest 9.2.0**: tests.
+- **uv**: installs dependencies and runs every command (`uv run ...`), so the agent never calls `pip` or `python` directly.
+- **ruff**: formatting and linting.
+- **ty**: type checking.
+- **pytest**: tests.
 
 These four checks, run in order with zero errors and zero warnings, are the "gate" the agent must pass before every commit:
 
@@ -41,37 +48,37 @@ uv run ruff format . && uv run ruff check . && uv run ty check && uv run pytest 
 
 ## How this version works
 
-AGENTS.md on this branch opens with six **Hard rules**, the first being the order of work: feature file, human approval, failing tests, code. It then has the same numbered sections as v1, with the loop extended:
+AGENTS.md on this branch opens with ten **Hard rules**, the first being the order of work: feature file, human approval, failing tests, code. It then has the same numbered sections as v1, with the loop extended:
 
 1. **Restate** the task and its acceptance criteria.
-2. **Feature file**: write `tests/features/<feature>.feature` with one `Scenario` per criterion, in plain `Given` / `When` / `Then` steps. No tests or code yet.
+2. **Feature file**: write `src/my_app/tests/features/<feature>.feature` with one `Scenario` per criterion, in plain `Given` / `When` / `Then` steps. No tests or code yet.
 3. **Review**: show it to the human and wait for explicit approval.
-4. **Red**: write `tests/test_<feature>.py` with one plain pytest test per scenario, each step copied as a comment above the code that does it. Missing functions get only a typed signature that raises `NotImplementedError`. Every test must fail because the behavior is missing, and the agent saves that failing output for its report.
+4. **Red**: write `src/my_app/tests/test_<feature>.py` with one plain pytest test per scenario, each step copied as a comment above the code that does it. Missing functions get only a typed signature that raises `NotImplementedError`. Every test must fail because the behavior is missing, and the agent saves that failing output for its report.
 5. **Green**, then the gate, size check, commit and report, as in v1.
 
 Differences from v1:
 
 - **Approval before tests**: a human-approved feature file comes before any test or code, and an approved feature file becomes off-limits.
 - **No extra dependency**: feature files are only read by people and turned into plain pytest tests by hand, so nothing like pytest-bdd is needed.
-- **Feature files count** toward the 3-file / 150-line size limit.
+- **Feature files count** toward the 5-file / 500-line size limit. The steps log, the decisions log and the issue tracker's export do not, and each cycle is, as a rule, one module and its tests.
 - **Proof of red**: the report includes the failing test output from before any code was written.
 - **A worked example** of a feature file and the pytest module written from it.
 
 ## How to use it
 
-There's no `pyproject.toml` on this branch. AGENTS.md expects one that pins the tools above and turns on strict ruff, ty and pytest settings, so set up a new project like this (tested with uv 0.11.32):
+AGENTS.md expects a `pyproject.toml` that turns on the strict ruff, ty and pytest settings in [`pyproject-small.toml`](pyproject-small.toml). Use that file's `[tool.ruff]`, `[tool.ty]` and `[tool.pytest]` sections as they are. For a project that uses LangChain, FastAPI, Docling and similar libraries, take `pyproject-large.toml`'s settings instead; they add a `banned-api` list. Set up a new project like this (see the `uv-project-setup` skill for the full rules):
 
 1. Create the project with a `src/` layout, on Python 3.12:
 
    ```bash
-   uv init --package --python 3.12 my-app
+   uv init --package --build-backend hatch --python 3.12 my-app
    cd my-app
    ```
 
-2. Add the pinned dev tools:
+2. Run `date +%F`, then add the dev tools. `uv add` picks the latest versions; don't pin them:
 
    ```bash
-   uv add --dev pytest==9.2.0 ruff==0.17.8 ty==1.5.0
+   uv add --dev pytest ruff ty
    ```
 
 3. Copy this branch's `AGENTS.md` into the project root.
@@ -82,9 +89,9 @@ There's no `pyproject.toml` on this branch. AGENTS.md expects one that pins the 
    : > src/my_app/__init__.py
    ```
 
-5. Paste the strict tool settings below at the end of `pyproject.toml`.
+5. Paste the strict tool settings below at the end of `pyproject.toml`. They are copied from `pyproject-small.toml`; if the two ever differ, the file wins.
 
-6. Add one smoke test, because pytest fails when it finds no tests. Save this as `tests/test_smoke.py`:
+6. Add one smoke test, because pytest fails when it finds no tests. Tests live inside the package, in a `tests/` folder next to the code they test, never in a top-level `tests/`. Create `src/my_app/tests/__init__.py` (empty) and save this as `src/my_app/tests/test_smoke.py`:
 
    ```python
    import importlib
@@ -106,11 +113,10 @@ There's no `pyproject.toml` on this branch. AGENTS.md expects one that pins the 
 <summary>Strict tool settings for <code>pyproject.toml</code> (step 5)</summary>
 
 ```toml
-# ---------------------------------------------------------------- ruff ----
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["src", "tests"]
+src = ["src"]
 
 [tool.ruff.lint]
 # Strategy: everything on, then a short list of justified ignores.
@@ -130,11 +136,10 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = [
+"src/**/tests/**/*.py" = [
     "S101",     # pytest uses bare assert
     "PLR2004",  # literal expected values are fine in tests
     "D",        # test names are the documentation
-    "INP001",   # tests/ is not a package
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -170,9 +175,18 @@ error-on-warning = true
 # pytest 9 reads this native-TOML table.
 # strict = strict_config + strict_markers + strict_xfail + strict_parametrization_ids
 strict = true
-testpaths = ["tests"]
+testpaths = ["src"]
 addopts = ["-ra", "--import-mode=importlib"]
 filterwarnings = ["error"]  # any warning fails the run
+
+# --------------------------------------------------------------- hatch ----
+# Tests live inside src/ but never ship: keep them out of the wheel and sdist.
+# (Same as in pyproject-small.toml.)
+[tool.hatch.build.targets.wheel]
+exclude = ["**/tests"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["**/tests"]
 ```
 
 </details>

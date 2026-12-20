@@ -12,7 +12,7 @@ This guide gives the OpenAI API key to one command at a time and keeps it away f
 
 So a command run through `with-openai` works, and the same command run without it fails before doing any work. You can't make a weak agent remember the wrapper, but you can make forgetting it fail loudly and point to the fix.
 
-Versions used: **pydantic 2.14.4**, **pydantic-settings 2.16.4** (latest as of 2026-12-19). The examples pass the gate in [AGENT-SETUP-README.md](AGENT-SETUP-README.md) with the pinned uv, ruff, ty and pytest.
+Versions used: **pydantic 2.14.4**, **pydantic-settings 2.16.4** (latest as of 2026-12-19). The examples pass the gate in [AGENT-SETUP-README.md](../../AGENT-SETUP-README.md) with the pinned uv, ruff, ty and pytest.
 
 ## Contents
 
@@ -104,7 +104,7 @@ with-openai uv run my-app ingest
 1. Add the dependency:
 
    ```bash
-   uv add pydantic-settings==2.16.4
+   uv add pydantic-settings
    ```
 
 2. Copy [`settings.py`](settings.py) to `src/my_app/settings.py` and change the example command in `MISSING_KEY_MESSAGE` to your project's real one.
@@ -138,7 +138,7 @@ What `settings.py` does, and why:
 
 ## 5. Test it
 
-Tests never use the real key. Use a fake in OpenAI's shape that contains `FAKEFAKEFAKE`, so the gitleaks hooks let it through (see [gitleaks-install-instructions.md](gitleaks-install-instructions.md)), and set or remove it with `monkeypatch`. Save as `tests/test_settings.py`:
+Tests never use the real key. Use a fake in OpenAI's shape that contains `FAKEFAKEFAKE`, so the gitleaks hooks let it through (see `gitleaks-install-instructions`), and set or remove it with `monkeypatch`. Save as `tests/test_settings.py`:
 
 ```python
 from pathlib import Path
@@ -208,7 +208,7 @@ with-openai uv run my-app ingest; echo "exit=$?" # expect: it runs, exit=0
 
 - **Name the command where the agent looks first.** Add to the project's `AGENTS.md`: "Commands that need OpenAI run as `with-openai uv run my-app <command>`. If you see `OPENAI_API_KEY is not set`, rerun the same command with that prefix. Never read the key file, create a `.env` file or export the key."
 - **Give it one short command.** Optionally add a `justfile` recipe or a script per command (for example `just ingest` running `with-openai uv run my-app ingest`), so the agent has nothing to assemble.
-- **Keep the secret-location rule.** Hard rule 7 in [AGENTS.md](AGENTS.md) already forbids reading `~/.config/` and printing environment variables, and [`.claude/settings.json`](.claude/settings.json) denies those reads for Claude Code. Use your agent's equivalent if it has one.
+- **Keep the secret-location rule.** Hard rule 7 in `AGENTS.md` already forbids reading `~/.config/` and printing environment variables, and [`.claude/settings.json`](.claude/settings.json) denies those reads for Claude Code. Use your agent's equivalent if it has one.
 - **Start the agent from a clean shell.** Check `[ -z "${OPENAI_API_KEY-}" ] && echo clean` first. If the key is exported in your profile, the agent's shell inherits it and the whole setup is moot.
 
 ## 7. What this cannot do

@@ -11,24 +11,28 @@ dependencies = [
     "docling>=2.159.1",
     "pydantic-settings>=2.16.4",
     "pydantic>=2.14.4",
-    "pytest>=9.2.0",
-    "ruff>=0.17.8",
     "torch>=2.16.0",
     "torchvision>=0.29.2",
-    "ty>=1.5.0",
 ]
 
 [project.scripts]
 workspace = "workspace:main"
 
 [build-system]
-requires = ["uv_build>=0.14.0,<0.15.0"]
-build-backend = "uv_build"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# Tests live inside src/ but never ship: keep them out of the wheel and sdist.
+[tool.hatch.build.targets.wheel]
+exclude = ["**/tests"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["**/tests"]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["src", "tests"]
+src = ["src"]
 
 [tool.ruff.lint]
 # Strategy: everything on, then a short list of justified ignores.
@@ -48,11 +52,10 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = [
+"src/**/tests/**/*.py" = [
     "S101",     # pytest uses bare assert
     "PLR2004",  # literal expected values are fine in tests
     "D",        # test names are the documentation
-    "INP001",   # tests/ is not a package
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -367,7 +370,7 @@ error-on-warning = true
 # pytest 9 reads this native-TOML table.
 # strict = strict_config + strict_markers + strict_xfail + strict_parametrization_ids
 strict = true
-testpaths = ["tests"]
+testpaths = ["src"]
 addopts = ["-ra", "--import-mode=importlib"]
 filterwarnings = [
     "error",  # any warning fails the run
@@ -389,3 +392,10 @@ torchvision = [{ index = "pytorch-cpu" }]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+    "ty",
+]

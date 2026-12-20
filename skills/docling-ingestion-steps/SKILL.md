@@ -1,3 +1,8 @@
+---
+name: docling-ingestion-steps
+description: Read this when you build the PDF ingestion stage of the rag-101 RAG pipeline (steps 9 and 10): converting PDFs with Docling and caching the JSON by file hash, then chunking by section with page numbers and other citation fields. It gives the exact files to type in three small cycles. Skip it for any project that is not the rag-101 pipeline, and for non-PDF ingestion.
+---
+
 # Ingest the sample PDFs with Docling (rag-101 steps 9 and 10)
 
 This guide builds the ingestion stage of the RAG pipeline in three small cycles. Follow
@@ -19,15 +24,16 @@ the chunks are made from that. The Markdown copy is only for people to read.
 
 ## Approved in advance by the human
 
-- **Step 0 and Cycle 1 go in one commit.** The gate cannot pass until `tests/` exists.
-- **Cycle 2 may be about 195 lines.** That is over the 150-line limit. Mention it in your
-  report, but do not stop to ask.
+- **Step 0 and Cycle 1 go in one commit.** The gate cannot pass until `src/workspace/tests/`
+  exists. That commit has more than the 5 files in the size limit in `AGENTS.md`. Mention it
+  in your report, but do not stop to ask.
+- **Cycle 2 is about 195 lines.** That is within the 500-line limit in `AGENTS.md`, so
+  nothing needs approval.
 - **Cycle 1 has a `DeprecationWarning` filter inside `convert_pdf`.** Docling triggers its
   own deprecation warnings inside `convert()`, and pytest turns every warning into an error.
   The filter covers only that one call. It is not a suppression comment.
 
-Nothing else is approved in advance. **The two new dependencies in Step 0 still need a
-yes from the human.**
+Nothing else is approved in advance.
 
 ## Facts you will need
 
@@ -58,15 +64,16 @@ You should see these errors before you change anything:
 
 Fix them like this:
 
-1. **Ask the human:** "May I add `faiss-cpu` and `langchain-core` (latest versions)?
-   `src/workspace/vectorstore.py` imports them, and ty fails without them." Wait for a yes.
-2. After the yes, run `date +%F`, then run:
+1. `src/workspace/vectorstore.py` imports `faiss` and `langchain_core`, and ty fails without
+   them, so add them yourself. Name them and say why in your report.
+2. Run `date +%F`, then run:
 
    ```bash
    uv add faiss-cpu langchain-core
    ```
 
-3. Replace `src/workspace/__init__.py` with an empty file:
+3. Delete the `[project.scripts]` table from `pyproject.toml` (it points at the `main()` you
+   are about to remove), then replace `src/workspace/__init__.py` with an empty file:
 
    ```bash
    : > src/workspace/__init__.py
@@ -84,14 +91,21 @@ Fix them like this:
    ```
 
 5. Run the gate again. ruff and ty now pass. pytest still fails with
-   `No files were found in testpaths`. That is expected because `tests/` doesn't exist
+   `no tests ran`. That is expected because `src/workspace/tests/` doesn't exist
    yet. **Don't commit.** Go on to Cycle 1.
 
 ## Cycle 1: Convert a PDF with a cache
 
 ### 1.1 Feature file
 
-File: `tests/features/convert_pdf.feature`
+Tests live inside the package, never in a top-level `tests/`. First create the empty package
+marker:
+
+```bash
+mkdir -p src/workspace/tests/features && : > src/workspace/tests/__init__.py
+```
+
+File: `src/workspace/tests/features/convert_pdf.feature`
 
 ```gherkin
 Feature: Convert a PDF with Docling
@@ -118,10 +132,10 @@ Feature: Convert a PDF with Docling
 
 Write the tests:
 
-File: `tests/test_convert_pdf.py`
+File: `src/workspace/tests/test_convert_pdf.py`
 
 ```python
-"""Tests for tests/features/convert_pdf.feature."""
+"""Tests for src/workspace/tests/features/convert_pdf.feature."""
 
 import shutil
 from pathlib import Path
@@ -200,7 +214,7 @@ def convert_pdf(pdf_path: Path, cache_dir: Path) -> DoclingDocument:
     raise NotImplementedError
 ```
 
-Run `uv run pytest tests/test_convert_pdf.py`. Expected: `3 failed`, each with
+Run `uv run pytest src/workspace/tests/test_convert_pdf.py`. Expected: `3 failed`, each with
 `NotImplementedError`. Save that output for your report. ruff may complain about the
 stub. Ignore it until Green.
 
@@ -253,7 +267,7 @@ Run the full gate. Expected: ruff and ty report `All checks passed!`, and pytest
 
 ```bash
 git add .gitignore pyproject.toml uv.lock src/workspace/__init__.py \
-  src/workspace/convert.py tests/features/convert_pdf.feature tests/test_convert_pdf.py
+  src/workspace/tests/__init__.py src/workspace/convert.py src/workspace/tests/features/convert_pdf.feature src/workspace/tests/test_convert_pdf.py
 git commit -m "feat: convert PDFs with Docling and cache the result"
 ```
 
@@ -274,7 +288,7 @@ and Globex contracts are almost word for word the same.
 
 ### 2.1 Feature file
 
-File: `tests/features/chunk_document.feature`
+File: `src/workspace/tests/features/chunk_document.feature`
 
 ```gherkin
 Feature: Chunk a converted PDF by section
@@ -307,10 +321,10 @@ Feature: Chunk a converted PDF by section
 
 ### 2.2 Red
 
-File: `tests/test_chunk_document.py`
+File: `src/workspace/tests/test_chunk_document.py`
 
 ```python
-"""Tests for tests/features/chunk_document.feature."""
+"""Tests for src/workspace/tests/features/chunk_document.feature."""
 
 from pathlib import Path
 
@@ -424,7 +438,7 @@ def chunk_document(
     raise NotImplementedError
 ```
 
-Run `uv run pytest tests/test_chunk_document.py`. Expected: `4 errors`, each with
+Run `uv run pytest src/workspace/tests/test_chunk_document.py`. Expected: `4 errors`, each with
 `NotImplementedError`. pytest reports them as **errors**, not failures, because the stub is
 called inside the shared fixture. That still counts as failing because the behavior is
 missing. Save the output.
@@ -540,7 +554,7 @@ def chunk_document(
 Run the full gate. Expected: `7 passed` (about 20 seconds).
 
 ```bash
-git add src/workspace/chunking.py tests/features/chunk_document.feature tests/test_chunk_document.py
+git add src/workspace/chunking.py src/workspace/tests/features/chunk_document.feature src/workspace/tests/test_chunk_document.py
 git commit -m "feat: chunk Docling documents by section with citation metadata"
 ```
 
@@ -550,7 +564,7 @@ Report (mention the pre-approved size), then stop and wait.
 
 ### 3.1 Feature file
 
-File: `tests/features/ingest_folder.feature`
+File: `src/workspace/tests/features/ingest_folder.feature`
 
 ```gherkin
 Feature: Ingest a folder of PDFs
@@ -576,10 +590,10 @@ Feature: Ingest a folder of PDFs
 
 ### 3.2 Red
 
-File: `tests/test_ingest_folder.py`
+File: `src/workspace/tests/test_ingest_folder.py`
 
 ```python
-"""Tests for tests/features/ingest_folder.feature."""
+"""Tests for src/workspace/tests/features/ingest_folder.feature."""
 
 from pathlib import Path
 
@@ -655,7 +669,7 @@ def load_chunks(path: Path) -> list[Chunk]:
     raise NotImplementedError
 ```
 
-Run `uv run pytest tests/test_ingest_folder.py`. Expected: `3 errors`, each with
+Run `uv run pytest src/workspace/tests/test_ingest_folder.py`. Expected: `3 errors`, each with
 `NotImplementedError` (errors, for the same reason as in Cycle 2). Save the output.
 
 ### 3.3 Green
@@ -726,7 +740,7 @@ Check that `src/workspace/data/ingested/markdown/` has four `.md` files. Both ou
 folders are in `.gitignore`, so don't commit them.
 
 ```bash
-git add src/workspace/ingest.py tests/features/ingest_folder.feature tests/test_ingest_folder.py
+git add src/workspace/ingest.py src/workspace/tests/features/ingest_folder.feature src/workspace/tests/test_ingest_folder.py
 git commit -m "feat: ingest a folder of PDFs into chunks.jsonl"
 ```
 

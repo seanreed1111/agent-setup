@@ -1,3 +1,8 @@
+---
+name: design-execution-sequence
+description: Read this when a human gives you a requirements document and asks you to plan the build: you write no code and produce one Markdown execution sequence that splits the requirements into small ordered steps, each leaving the app working. It spells out every phase, gives a template and ends with a checklist. Skip it when there is no requirements document or when you are asked to implement.
+---
+
 # Prompt: design an execution sequence from a requirements document
 
 Copy everything below the line into the coding agent. Before you send it, fill in the

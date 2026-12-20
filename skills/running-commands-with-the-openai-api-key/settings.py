@@ -1,7 +1,7 @@
 """Read the OpenAI API key from the environment, and fail fast when it is missing.
 
 The key reaches this process only through the `with-openai` wrapper, which sets
-OPENAI_API_KEY for one command (see running-commands-with-the-openai-api-key.md).
+OPENAI_API_KEY for one command (see the running-commands-with-the-openai-api-key skill).
 This module never reads a key file or a `.env` file, on purpose: without the
 wrapper the key is absent, and the command stops before doing any work.
 """

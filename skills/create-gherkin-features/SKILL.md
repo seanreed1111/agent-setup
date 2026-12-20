@@ -1,11 +1,11 @@
 ---
 name: create-gherkin-features
-description: Read this when your task adds or changes user-visible behavior and you must write a Gherkin `.feature` file and get the human's approval for it, or when a human asks for a feature file, scenarios or acceptance criteria. It covers whether a feature file is needed, the exact file layout, how to write each scenario, boundary cases, the self-check, and how to ask for approval. It stops at approval; writing the pytest tests is in writing-pytest-tests-from-gherkin-features.md. Skip it for internal refactors, helpers, parsing details, bug fixes with no new behavior, or anything only a unit test would cover (section 1 decides this).
+description: Read this when your task adds or changes user-visible behavior and you must write a Gherkin `.feature` file and get the human's approval for it, or when a human asks for a feature file, scenarios or acceptance criteria. It covers whether a feature file is needed, the exact file layout, how to write each scenario, boundary cases, the self-check, and how to ask for approval. It stops at approval; writing the pytest tests is in writing-pytest-tests-from-gherkin-features. Skip it for internal refactors, helpers, parsing details, bug fixes with no new behavior, or anything only a unit test would cover (section 1 decides this).
 ---
 
 # Creating Gherkin feature files
 
-This guide tells a coding agent how to write a Gherkin feature file that describes one feature in plain language, and how to get the human to approve it. It ends at approval. When the file is approved, stop using this guide and follow `writing-pytest-tests-from-gherkin-features.md`, which turns the file into pytest tests.
+This guide tells a coding agent how to write a Gherkin feature file that describes one feature in plain language, and how to get the human to approve it. It ends at approval. When the file is approved, stop using this guide and follow `writing-pytest-tests-from-gherkin-features`, which turns the file into pytest tests.
 
 The feature file is for people to read and approve. No tool runs it: the tests are written from it by hand, in plain pytest, so no pytest-bdd or other dependency is needed.
 
@@ -45,7 +45,7 @@ If you can't tell, stop and ask the human.
 This section is the whole procedure. Do the steps in this order and never skip ahead.
 
 1. **Decide** with section 1. If you don't need a feature file, stop here.
-2. **Check for an existing file.** Look in `tests/features/` for a file about the same capability.
+2. **Check for an existing file.** Look in `src/<package>/tests/features/` for a file about the same capability.
    - If one exists and the human has approved it, you may not edit it on your own. Write the change you want as a short before-and-after, show it to the human and wait for a yes.
    - If none exists, go on.
 3. **List the rules.** Write down each business rule the task adds or changes, one sentence each. Each acceptance criterion from the task gives at least one rule. If you can't write a rule as one clear sentence, stop and ask.
@@ -54,16 +54,16 @@ This section is the whole procedure. Do the steps in this order and never skip a
 6. **Run the self-check** in section 9 and fix everything it finds.
 7. **Ask for approval** with the message in section 10. Then stop. Write no tests and no code.
 8. **Handle the reply** as section 10 says.
-9. **After approval,** follow `writing-pytest-tests-from-gherkin-features.md`. From now on, the feature file never changes without the human's yes.
+9. **After approval,** follow `writing-pytest-tests-from-gherkin-features`. From now on, the feature file never changes without the human's yes.
 
 ## 3. File name and place
 
 This section sets the file name and path.
 
-- **Path:** `tests/features/<feature>.feature`.
+- **Path:** `src/<package>/tests/features/<feature>.feature`. Tests live inside the package, never in a top-level `tests/`. For a subpackage, use that subpackage's own `tests/` folder.
 - **One capability per file,** with exactly one `Feature:` in it.
 - **`<feature>`** is lowercase words joined by `_`, starting with the area so related files sort together: `account_withdrawals.feature`, `account_deposits.feature`, `cart_total.feature`.
-- The tests for it will go in `tests/test_<feature>.py`, with the same `<feature>`. You don't write that file now; just pick a name that works for both.
+- The tests for it will go in `src/<package>/tests/test_<feature>.py`, with the same `<feature>`. You don't write that file now; just pick a name that works for both.
 
 ## 4. The file template
 
@@ -223,7 +223,7 @@ If a rule has none of these, don't invent a boundary. If a boundary's expected r
 
 ## 8. Worked example
 
-This section shows a complete feature file that follows every rule above. `writing-pytest-tests-from-gherkin-features.md` uses this same file for its worked example.
+This section shows a complete feature file that follows every rule above. `writing-pytest-tests-from-gherkin-features` uses this same file for its worked example.
 
 The task: "Account holders can withdraw money, but only a positive amount, and never more than their balance."
 
@@ -235,7 +235,7 @@ The rules from step 3 of section 2, and their boundaries from section 7:
 
 The paid-out rows and the refused rows have different kinds of outcome, so they are in separate scenarios.
 
-`tests/features/account_withdrawals.feature`:
+`src/my_app/tests/features/account_withdrawals.feature`:
 
 ```gherkin
 @account
@@ -283,7 +283,7 @@ What to notice: one `When` per scenario; every `Then` is an exact value or a nam
 
 This section is the checklist to run before you ask for approval. Fix every "no" first.
 
-1. The file is at `tests/features/<feature>.feature` and has one tag, one `Feature:`, and a one-line description.
+1. The file is at `src/<package>/tests/features/<feature>.feature` and has one tag, one `Feature:`, and a one-line description.
 2. Indentation is 2 spaces per level, with no tabs.
 3. Every scenario is under a `Rule:` whose title is one sentence.
 4. Every scenario has exactly one `When`, and 3 to 7 steps counting the `Background`.
@@ -303,7 +303,7 @@ This section says exactly how to ask and what counts as a yes.
 Send the human this message, filled in, and then stop:
 
 ````text
-Feature file for review: tests/features/<feature>.feature
+Feature file for review: src/<package>/tests/features/<feature>.feature
 
 ```gherkin
 <the whole file, exactly as saved>

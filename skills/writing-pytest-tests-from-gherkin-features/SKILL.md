@@ -1,11 +1,11 @@
 ---
 name: writing-pytest-tests-from-gherkin-features
-description: Read this when you have a feature file the human approved and must write its pytest tests, or when you review or fix such tests. It covers the test module layout, exact names and docstrings, step comments, Background fixtures, Scenario Outline parametrize, strong asserts, refusals, stubs for missing code, where fakes are allowed, and proving every test fails before the code exists. Skip it before the feature file is approved (read create-gherkin-features.md first), and for plain unit tests with no feature file.
+description: Read this when you have a feature file the human approved and must write its pytest tests, or when you review or fix such tests. It covers the test module layout, exact names and docstrings, step comments, Background fixtures, Scenario Outline parametrize, strong asserts, refusals, stubs for missing code, where fakes are allowed, and proving every test fails before the code exists. Skip it before the feature file is approved (read create-gherkin-features first), and for plain unit tests with no feature file.
 ---
 
 # Writing pytest tests from Gherkin feature files
 
-This guide tells a coding agent how to turn an approved feature file into plain pytest tests that prove the behavior, and how to show that every test fails before the code exists. It starts where `create-gherkin-features.md` stops, at the human's approval, and it ends when the tests fail for the right reason. After that, go back to the loop in `AGENTS.md` and write the code (the Green step).
+This guide tells a coding agent how to turn an approved feature file into plain pytest tests that prove the behavior, and how to show that every test fails before the code exists. It starts where `create-gherkin-features` stops, at the human's approval, and it ends when the tests fail for the right reason. After that, go back to the loop in `AGENTS.md` and write the code (the Green step).
 
 Follow every rule. If a rule blocks you, or a rule could be read two ways, stop and ask the human.
 
@@ -31,7 +31,7 @@ Follow every rule. If a rule blocks you, or a rule could be read two ways, stop 
 
 This section is the whole procedure. Do the steps in this order and never skip ahead.
 
-1. **Confirm approval.** The human has approved this exact feature file. If not, stop and follow `create-gherkin-features.md`.
+1. **Confirm approval.** The human has approved this exact feature file. If not, stop and follow `create-gherkin-features`.
 2. **Read the whole feature file:** the `Background`, every `Rule`, every scenario and every `Examples` table.
 3. **List every `Then`.** For each `Then` and each `And` or `But` after a `When`, write down the exact value, state or error it expects.
 4. **Check the stop conditions** in section 2. If any applies, stop and ask.
@@ -57,9 +57,9 @@ If the feature file has only happy paths and no refusals or boundary cases, don'
 
 This section maps each part of the feature file to pytest.
 
-| In the feature file | In `tests/test_<feature>.py` |
+| In the feature file | In `src/my_app/tests/test_<feature>.py` |
 |---|---|
-| The file `tests/features/<feature>.feature` | One test module, `tests/test_<feature>.py`, same `<feature>` |
+| The file `src/my_app/tests/features/<feature>.feature` | One test module, `src/my_app/tests/test_<feature>.py`, same `<feature>` |
 | `@tag` | Nothing. Add no pytest markers. |
 | `Feature:` and its description | Nothing beyond the module docstring |
 | `Background:` | One `@pytest.fixture` (section 8) |
@@ -72,7 +72,8 @@ This section maps each part of the feature file to pytest.
 
 Rules for the module:
 
-- The first line is the docstring `"""Tests for tests/features/<feature>.feature."""`.
+- It lives inside the package, in `src/<package>/tests/` (or the `tests/` folder of the subpackage it tests), never in a top-level `tests/`. That folder has an `__init__.py`. `testpaths = ["src"]` finds it, and `pyproject.toml` excludes `**/tests` from the wheel and sdist.
+- The first line is the docstring `"""Tests for src/my_app/tests/features/<feature>.feature."""`.
 - Then the imports, then the fixtures, then the tests in the same order as the scenarios in the feature file.
 - The module holds exactly one test per `Scenario` or `Scenario Outline`. No more, no fewer. Plain unit tests go in a different module.
 - Never share state between tests through module-level variables. Each test gets fresh objects from fixtures or builds its own.
@@ -248,7 +249,7 @@ This section shows that each test can catch the missing feature.
 2. Run the new test module:
 
    ```bash
-   uv run pytest tests/test_<feature>.py
+   uv run pytest src/my_app/tests/test_<feature>.py
    ```
 
 3. Count the results. The total must equal one per `Scenario` plus one per `Examples` row of each outline.
@@ -267,9 +268,9 @@ This section shows that each test can catch the missing feature.
 
 ## 13. Worked example
 
-This section turns the approved feature file from `create-gherkin-features.md` section 8 into stubs and tests. Everything here passes the strict ruff, ty and pytest settings from the README, with pytest 9.2.0, ruff 0.17.8 and ty 1.5.0.
+This section turns the approved feature file from `create-gherkin-features` section 8 into stubs and tests. Everything here passes the strict ruff, ty and pytest settings from the README, with pytest 9.2.0, ruff 0.17.8 and ty 1.5.0.
 
-`tests/features/account_withdrawals.feature` (approved):
+`src/my_app/tests/features/account_withdrawals.feature` (approved):
 
 ```gherkin
 @account
@@ -336,10 +337,10 @@ class Account:
         raise NotImplementedError
 ```
 
-`tests/test_account_withdrawals.py`:
+`src/my_app/tests/test_account_withdrawals.py`:
 
 ```python
-"""Tests for tests/features/account_withdrawals.feature."""
+"""Tests for src/my_app/tests/features/account_withdrawals.feature."""
 
 import pytest
 
@@ -403,12 +404,12 @@ def test_withdrawal_of_zero_or_less_is_refused(account: Account, amount: int) ->
 The red run: 1 scenario plus 3 and 2 outline rows makes 6 results, all `FAILED` with `NotImplementedError`:
 
 ```text
-FAILED tests/test_account_withdrawals.py::test_withdrawal_up_to_the_balance_is_paid_out[smallest-amount]
-FAILED tests/test_account_withdrawals.py::test_withdrawal_up_to_the_balance_is_paid_out[inside-the-balance]
-FAILED tests/test_account_withdrawals.py::test_withdrawal_up_to_the_balance_is_paid_out[whole-balance]
-FAILED tests/test_account_withdrawals.py::test_withdrawal_of_1_dollar_over_the_balance_is_refused
-FAILED tests/test_account_withdrawals.py::test_withdrawal_of_zero_or_less_is_refused[zero]
-FAILED tests/test_account_withdrawals.py::test_withdrawal_of_zero_or_less_is_refused[negative]
+FAILED src/my_app/tests/test_account_withdrawals.py::test_withdrawal_up_to_the_balance_is_paid_out[smallest-amount]
+FAILED src/my_app/tests/test_account_withdrawals.py::test_withdrawal_up_to_the_balance_is_paid_out[inside-the-balance]
+FAILED src/my_app/tests/test_account_withdrawals.py::test_withdrawal_up_to_the_balance_is_paid_out[whole-balance]
+FAILED src/my_app/tests/test_account_withdrawals.py::test_withdrawal_of_1_dollar_over_the_balance_is_refused
+FAILED src/my_app/tests/test_account_withdrawals.py::test_withdrawal_of_zero_or_less_is_refused[zero]
+FAILED src/my_app/tests/test_account_withdrawals.py::test_withdrawal_of_zero_or_less_is_refused[negative]
 ============================== 6 failed in 0.03s ===============================
 ```
 
@@ -434,7 +435,7 @@ What to notice: the fixture is the `Background`; every step is a comment; every 
 Use it before your report, and when you review someone else's tests.
 
 - [ ] The feature file was approved, and it is unchanged.
-- [ ] The module is `tests/test_<feature>.py` with the docstring `Tests for tests/features/<feature>.feature.`
+- [ ] The module is `src/my_app/tests/test_<feature>.py` with the docstring `Tests for src/my_app/tests/features/<feature>.feature.`
 - [ ] Every scenario has exactly one test, in the same order, named with the rule in section 4.
 - [ ] Every docstring is the keyword and the exact scenario name, with a period.
 - [ ] Every step line, `Background` steps included, is a comment above the code that does it.

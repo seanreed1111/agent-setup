@@ -1,11 +1,11 @@
 ---
 name: building-async-fastapi-backends
-description: Read this when you build or change a FastAPI backend: adding a resource, route, schema, service, repository, settings field, lifespan object or outbound httpx2 call, or testing endpoints through HTTP. It fixes the file layout, the rules for each layer, async rules, pinned versions and a full worked example. Skip it for non-web Python code, CLIs and libraries, and for Docker work (see writing-docker-compose-files-with-protected-secrets.md).
+description: Read this when you build or change a FastAPI backend: adding a resource, route, schema, service, repository, settings field, lifespan object or outbound httpx2 call, or testing endpoints through HTTP. It fixes the file layout, the rules for each layer, async rules, pinned versions and a full worked example. Skip it for non-web Python code, CLIs and libraries, and for Docker work (see writing-docker-compose-files-with-protected-secrets).
 ---
 
 # Building async FastAPI backends
 
-This guide tells a coding agent how to build a small, well-structured async backend with FastAPI. It gives one fixed layout, the rules for each layer, how to test through HTTP with the Gherkin to plain pytest flow from `create-gherkin-features.md` and `writing-pytest-tests-from-gherkin-features.md`, and a complete worked example that passes the strict gate.
+This guide tells a coding agent how to build a small, well-structured async backend with FastAPI. It gives one fixed layout, the rules for each layer, how to test through HTTP with the Gherkin to plain pytest flow from `create-gherkin-features` and `writing-pytest-tests-from-gherkin-features`, and a complete worked example that passes the strict gate.
 
 Follow every rule. If a rule blocks you, stop and ask.
 
@@ -27,9 +27,9 @@ Follow every rule. If a rule blocks you, stop and ask.
 
 ## 1. Versions
 
-This section pins the packages. These are the latest releases on PyPI as of 2026-12-19, and the worked example was tested with exactly these.
+This section lists the packages. Install the latest versions with `uv add`; don't pin them. The worked example was tested with the versions in the table, which were the latest on PyPI on 2026-12-19. If a newer version breaks the example, check the installed source (`AGENTS.md` section 5) and fix the code to fit it.
 
-| Package | Version | Used for |
+| Package | Tested with | Used for |
 |---|---|---|
 | fastapi | 0.168.3 | The web framework |
 | pydantic | 2.14.4 | Request and response models |
@@ -38,11 +38,11 @@ This section pins the packages. These are the latest releases on PyPI as of 2026
 | uvicorn | 0.58.0 | Running the server |
 | anyio | 4.16.0 (dev) | Running async tests with pytest |
 
-The ask-before-adding rule in AGENTS.md still applies: the human adds these, or says yes first.
+Run `date +%F` first, as `AGENTS.md` requires, then add them yourself:
 
 ```bash
-uv add fastapi==0.168.3 pydantic==2.14.4 pydantic-settings==2.16.4 httpx2==2.18.1 uvicorn==0.58.0
-uv add --dev anyio==4.16.0
+uv add fastapi pydantic pydantic-settings httpx2 uvicorn
+uv add --dev anyio
 ```
 
 ## 2. The layout
@@ -60,11 +60,13 @@ src/<package>/
     service.py      # business rules, no HTTP
     models.py       # domain dataclasses and domain errors
     repository.py   # storage Protocol and its implementation
-tests/
-  conftest.py       # app and client fixtures
-  features/todos.feature
-  test_todos.py
+  tests/            # inside the package, never a top-level tests/; has __init__.py
+    conftest.py     # app and client fixtures
+    features/todos.feature
+    test_todos.py
 ```
+
+Tests live in `src/<package>/tests/`, so they ship with the source tree but never in the wheel or sdist: `pyproject.toml` excludes `**/tests` from both.
 
 Build it over several small cycles (settings and app factory first, then one route at a time), so each change stays inside the size limit in AGENTS.md.
 
@@ -184,7 +186,7 @@ To use it in the app, add `http_client: httpx2.AsyncClient` to `AppServices`, se
 
 ## 9. Testing
 
-This section says how to test the API. The flow is the same as everywhere else: write the feature file with `create-gherkin-features.md`, get the human's approval, write the tests with `writing-pytest-tests-from-gherkin-features.md`, prove they fail, then write the code. This section adds only what is specific to HTTP.
+This section says how to test the API. The flow is the same as everywhere else: write the feature file with `create-gherkin-features`, get the human's approval, write the tests with `writing-pytest-tests-from-gherkin-features`, prove they fail, then write the code. This section adds only what is specific to HTTP.
 
 ### The feature file stays in domain words
 
@@ -192,7 +194,7 @@ Steps never mention URLs, HTTP methods, status codes or JSON. Write "When I read
 
 ### How the tests talk to the app
 
-- Test through HTTP, the way a client would. Use the `client` fixture from `tests/conftest.py`: it builds a fresh app per test, runs its lifespan, and connects an `httpx2.AsyncClient` to it with `httpx2.ASGITransport`, so no server or network is needed. `ASGITransport` doesn't run the lifespan by itself; the fixture does that with `app.router.lifespan_context(app)`.
+- Test through HTTP, the way a client would. Use the `client` fixture from `src/todo_api/tests/conftest.py`: it builds a fresh app per test, runs its lifespan, and connects an `httpx2.AsyncClient` to it with `httpx2.ASGITransport`, so no server or network is needed. `ASGITransport` doesn't run the lifespan by itself; the fixture does that with `app.router.lifespan_context(app)`.
 - Mark async test modules with `pytestmark = pytest.mark.anyio`.
 - The `Background` fixture takes `client` and returns it after any setup the `Background` asks for. When the `Background` is only "there are no <things> yet", a fresh app already gives that, so the fixture just returns `client`.
 - `Given` steps set things up through the API too (for example, create a todo first). Don't reach into the repository.
@@ -213,7 +215,7 @@ Each `Then` line is still one assert. Check the status code and the whole body t
 - The body is always a literal written out in full, never single keys. The one exception is a value the test itself sent, such as a title built as `"x" * length`: store it in a variable in the `When` and reuse that variable in the expected body.
 - With the three `TodoService` methods stubbed as `raise NotImplementedError`, all 8 tests below fail with `NotImplementedError` (the refusal tests reach it when they read the list back). With the real code, all pass.
 
-`tests/features/todos.feature`:
+`src/todo_api/tests/features/todos.feature`:
 
 ```gherkin
 @todos
@@ -556,7 +558,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 ```
 
-`tests/conftest.py`:
+`src/todo_api/tests/conftest.py`:
 
 ```python
 """Shared fixtures: a fresh app and an async client per test."""
@@ -588,10 +590,10 @@ async def client() -> AsyncIterator[httpx2.AsyncClient]:
         yield client
 ```
 
-`tests/test_todos.py`:
+`src/todo_api/tests/test_todos.py`:
 
 ```python
-"""Tests for tests/features/todos.feature."""
+"""Tests for src/todo_api/tests/features/todos.feature."""
 
 import httpx2
 import pytest
