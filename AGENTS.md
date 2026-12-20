@@ -14,6 +14,10 @@ Rules for coding agents in this repo. Read all of it before every task.
    without a yes from the human. For a dependency, name it, its version and why.
 6. If anything is unclear, or a rule blocks you, stop and ask. Stopping is always allowed
    and never counts as failing.
+7. Never read secret locations: `~/.config/`, `~/.ssh/`, `~/.aws/`, `~/.netrc`, `.env*`
+   files. Never print environment variables: no `env`, `printenv`, `set`, `echo $NAME`,
+   and no code that dumps `os.environ`. If you need a value from either, ask the human.
+   Tools such as `uv` and `ruff` reading their own config is fine.
 
 Stack (pinned in `pyproject.toml`, verified 2026-12-19): Python 3.12+, uv 0.11.32,
 ruff 0.17.8, ty 1.5.0, pytest 9.2.0. All tool config lives in `pyproject.toml`.
