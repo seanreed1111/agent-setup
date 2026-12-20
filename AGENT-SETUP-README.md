@@ -14,8 +14,8 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 | `AGENT-SETUP-README.md` | This file. |
 | `writing-docker-compose-files-with-protected-secrets.md` | How to write modern Docker Compose files with secrets kept out of images, env vars and git, built up from one container to a five-container stack. |
 | `building-async-fastapi-backends.md` | How to build a small, well-structured async FastAPI backend: fixed layout, lifespan and dependencies, httpx2, and HTTP tests from feature files. |
-| `writing-pytest-tests-from-gherkin-features.md` | How to turn an approved feature file into strong pytest tests: exact asserts, traceability, fixtures, parametrize and proving red first. |
-| `create-gherkin-features.md` | How to write Gherkin feature files, get them approved, and turn each scenario into a plain pytest test. |
+| `create-gherkin-features.md` | Step 1 of the feature flow: how to write a Gherkin feature file, check it, and get the human's approval. Stops at approval. |
+| `writing-pytest-tests-from-gherkin-features.md` | Step 2 of the feature flow: how to turn an approved feature file into strong plain pytest tests, with stubs, exact asserts and proof that every test fails first. |
 | `gitleaks-install-instructions.md` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
 | `python-exception-handling-best-practices.md` | How to raise, catch, chain, log and test errors in async code, and where domain errors become HTTP codes, with a worked example that passes the gate. |
 | `running-commands-with-the-openai-api-key.md` | How to give the OpenAI API key to one command at a time with the `with-openai` wrapper, keep it away from the agent, and make commands fail fast with the fix when the wrapper is missing. |

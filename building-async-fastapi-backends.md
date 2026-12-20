@@ -115,7 +115,7 @@ This section says where objects are created and how handlers get them.
 
 This section fixes the shape of every endpoint.
 
-- Every request body is a Pydantic model with field limits (`Field(min_length=1, max_length=200)`) and `extra="forbid"`.
+- Every request body is a Pydantic model with field limits (`Field(min_length=1, max_length=200)`) and `extra="forbid"`. Add `str_strip_whitespace=True` to its `model_config` too, so a text field of only spaces fails `min_length` instead of being saved as empty.
 - Every handler has a return type that is a Pydantic model or a list of them. FastAPI uses it as the response model, so nothing extra leaks out. Set `response_model=` only when the return type has to differ.
 - Never return a domain object, a dict or an ORM row directly. Convert with `Schema.model_validate(obj)` (the schema has `from_attributes=True`).
 - Give every non-200 success an explicit code: `status_code=status.HTTP_201_CREATED` on create.
@@ -184,46 +184,87 @@ To use it in the app, add `http_client: httpx2.AsyncClient` to `AppServices`, se
 
 ## 9. Testing
 
-This section says how to test the API, and how it fits the feature-file flow.
+This section says how to test the API. The flow is the same as everywhere else: write the feature file with `create-gherkin-features.md`, get the human's approval, write the tests with `writing-pytest-tests-from-gherkin-features.md`, prove they fail, then write the code. This section adds only what is specific to HTTP.
 
-- Test through HTTP, the way a client would: every scenario becomes a test that sends requests and checks the status code and the exact JSON body.
-- Use the `client` fixture from `tests/conftest.py`: it builds a fresh app per test, runs its lifespan, and connects an `httpx2.AsyncClient` to it with `httpx2.ASGITransport`, so no server or network is needed. `ASGITransport` doesn't run the lifespan by itself; the fixture does that with `app.router.lifespan_context(app)`.
+### The feature file stays in domain words
+
+Steps never mention URLs, HTTP methods, status codes or JSON. Write "When I read todo 99" and "Then the read is refused because todo 99 is not found", not "When I GET /todos/99" and "Then the status is 404". The test decides which request a `When` sends and what a `Then` means in HTTP.
+
+### How the tests talk to the app
+
+- Test through HTTP, the way a client would. Use the `client` fixture from `tests/conftest.py`: it builds a fresh app per test, runs its lifespan, and connects an `httpx2.AsyncClient` to it with `httpx2.ASGITransport`, so no server or network is needed. `ASGITransport` doesn't run the lifespan by itself; the fixture does that with `app.router.lifespan_context(app)`.
 - Mark async test modules with `pytestmark = pytest.mark.anyio`.
-- `Given` steps set things up through the API too (for example, `POST` a todo first). Don't reach into the repository.
-- Assert the whole body with `==` against a literal, not single keys.
-- The flow is the same as in the other guides: feature file, the human's approval, failing tests, code. With the service stubbed as `raise NotImplementedError`, every test below fails; with the real code, all pass.
+- The `Background` fixture takes `client` and returns it after any setup the `Background` asks for. When the `Background` is only "there are no <things> yet", a fresh app already gives that, so the fixture just returns `client`.
+- `Given` steps set things up through the API too (for example, create a todo first). Don't reach into the repository.
+- A `When` is one request. Store the response: `response = await api.post(...)`.
+
+### What each kind of `Then` asserts
+
+Each `Then` line is still one assert. Check the status code and the whole body together, as a tuple, so a wrong code or a wrong body fails the same line:
+
+| The `Then` says | The test asserts |
+|---|---|
+| Something is created | `assert (response.status_code, response.json()) == (201, {<whole body>})` |
+| I get something | `assert (response.status_code, response.json()) == (200, {<whole body>})` |
+| A request is refused because something is not found | `assert (response.status_code, response.json()) == (404, {"detail": "<message>"})` |
+| A request is refused as invalid input | `assert response.status_code == 422` only. FastAPI writes the 422 body, and its exact shape is framework detail. |
+| Something is still unchanged | Read it back through the API: `assert (await api.get("/todos")).json() == []` |
+
+- The body is always a literal written out in full, never single keys. The one exception is a value the test itself sent, such as a title built as `"x" * length`: store it in a variable in the `When` and reuse that variable in the expected body.
+- With the three `TodoService` methods stubbed as `raise NotImplementedError`, all 8 tests below fail with `NotImplementedError` (the refusal tests reach it when they read the list back). With the real code, all pass.
 
 `tests/features/todos.feature`:
 
 ```gherkin
+@todos
 Feature: Todos API
-  Clients can create todos and read them back.
+  Clients keep a list of todos that they can add to and read back.
 
-  Scenario: Create a todo
-    When I create a todo titled "Buy milk"
-    Then the response status is 201
-    And the response is todo 1 titled "Buy milk" and not done
+  Background:
+    Given there are no todos yet
 
-  Scenario: Read a todo that exists
-    Given a todo titled "Buy milk"
-    When I read todo 1
-    Then the response status is 200
-    And the response is todo 1 titled "Buy milk" and not done
+  Rule: A new todo gets the next id and starts not done
 
-  Scenario: Read a todo that does not exist
-    When I read todo 99
-    Then the response status is 404
-    And the error says "todo 99 not found"
+    Scenario: Creating a todo stores it as not done
+      When I create a todo titled "Buy milk"
+      Then todo 1 is created titled "Buy milk" and not done
 
-  Scenario Outline: Titles must be 1 to 200 characters
-    When I create a todo whose title is <length> characters long
-    Then the response status is 422
-    And no todo was stored
+  Rule: A stored todo can be read back by its id
 
-    Examples:
-      | length |
-      | 0      |
-      | 201    |
+    Scenario: Reading a stored todo returns it
+      Given a todo titled "Buy milk"
+      When I read todo 1
+      Then I get todo 1 titled "Buy milk" and not done
+
+    Scenario: Reading a todo that does not exist is refused
+      When I read todo 99
+      Then the read is refused because todo 99 is not found
+
+  Rule: A title has 1 to 200 characters, not counting spaces at either end
+
+    Scenario Outline: Title at the length limits is accepted
+      When I create a todo whose title is the letter "x" repeated <length> times
+      Then todo 1 is created with that title and not done
+
+      Examples:
+        | length |
+        | 1      |
+        | 200    |
+
+    Scenario Outline: Title outside the length limits is refused
+      When I create a todo whose title is the letter "x" repeated <length> times
+      Then the todo is refused as an invalid title
+      And there are still no todos
+
+      Examples:
+        | length |
+        | 0      |
+        | 201    |
+
+    Scenario: Title of only spaces is refused
+      When I create a todo titled "   "
+      Then the todo is refused as an invalid title
+      And there are still no todos
 ```
 
 ## 10. Worked example
@@ -381,7 +422,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class TodoCreate(BaseModel):
     """Body of POST /todos."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     title: str = Field(min_length=1, max_length=200)
 
@@ -558,50 +599,96 @@ import pytest
 pytestmark = pytest.mark.anyio
 
 
-async def test_create_a_todo(client: httpx2.AsyncClient) -> None:
-    """Scenario: Create a todo."""
+@pytest.fixture
+def api(client: httpx2.AsyncClient) -> httpx2.AsyncClient:
+    """Background: there are no todos yet."""
+    return client
+
+
+async def test_creating_a_todo_stores_it_as_not_done(api: httpx2.AsyncClient) -> None:
+    """Scenario: Creating a todo stores it as not done."""
+    # Given there are no todos yet (Background)
     # When I create a todo titled "Buy milk"
-    response = await client.post("/todos", json={"title": "Buy milk"})
-    # Then the response status is 201
-    assert response.status_code == 201
-    # And the response is todo 1 titled "Buy milk" and not done
-    assert response.json() == {"id": 1, "title": "Buy milk", "done": False}
+    response = await api.post("/todos", json={"title": "Buy milk"})
+    # Then todo 1 is created titled "Buy milk" and not done
+    assert (response.status_code, response.json()) == (
+        201,
+        {"id": 1, "title": "Buy milk", "done": False},
+    )
 
 
-async def test_read_a_todo_that_exists(client: httpx2.AsyncClient) -> None:
-    """Scenario: Read a todo that exists."""
+async def test_reading_a_stored_todo_returns_it(api: httpx2.AsyncClient) -> None:
+    """Scenario: Reading a stored todo returns it."""
+    # Given there are no todos yet (Background)
     # Given a todo titled "Buy milk"
-    await client.post("/todos", json={"title": "Buy milk"})
+    await api.post("/todos", json={"title": "Buy milk"})
     # When I read todo 1
-    response = await client.get("/todos/1")
-    # Then the response status is 200
-    assert response.status_code == 200
-    # And the response is todo 1 titled "Buy milk" and not done
-    assert response.json() == {"id": 1, "title": "Buy milk", "done": False}
+    response = await api.get("/todos/1")
+    # Then I get todo 1 titled "Buy milk" and not done
+    assert (response.status_code, response.json()) == (
+        200,
+        {"id": 1, "title": "Buy milk", "done": False},
+    )
 
 
-async def test_read_a_todo_that_does_not_exist(client: httpx2.AsyncClient) -> None:
-    """Scenario: Read a todo that does not exist."""
+async def test_reading_a_todo_that_does_not_exist_is_refused(api: httpx2.AsyncClient) -> None:
+    """Scenario: Reading a todo that does not exist is refused."""
+    # Given there are no todos yet (Background)
     # When I read todo 99
-    response = await client.get("/todos/99")
-    # Then the response status is 404
-    assert response.status_code == 404
-    # And the error says "todo 99 not found"
-    assert response.json() == {"detail": "todo 99 not found"}
+    response = await api.get("/todos/99")
+    # Then the read is refused because todo 99 is not found
+    assert (response.status_code, response.json()) == (404, {"detail": "todo 99 not found"})
 
 
 @pytest.mark.parametrize(
     "length",
-    [pytest.param(0, id="0-chars"), pytest.param(201, id="201-chars")],
+    [
+        pytest.param(1, id="at-the-minimum"),
+        pytest.param(200, id="at-the-maximum"),
+    ],
 )
-async def test_titles_must_be_1_to_200_characters(client: httpx2.AsyncClient, length: int) -> None:
-    """Scenario Outline: Titles must be 1 to 200 characters."""
-    # When I create a todo whose title is <length> characters long
-    response = await client.post("/todos", json={"title": "x" * length})
-    # Then the response status is 422
+async def test_title_at_the_length_limits_is_accepted(api: httpx2.AsyncClient, length: int) -> None:
+    """Scenario Outline: Title at the length limits is accepted."""
+    # Given there are no todos yet (Background)
+    # When I create a todo whose title is the letter "x" repeated <length> times
+    title = "x" * length
+    response = await api.post("/todos", json={"title": title})
+    # Then todo 1 is created with that title and not done
+    assert (response.status_code, response.json()) == (
+        201,
+        {"id": 1, "title": title, "done": False},
+    )
+
+
+@pytest.mark.parametrize(
+    "length",
+    [
+        pytest.param(0, id="below-the-minimum"),
+        pytest.param(201, id="above-the-maximum"),
+    ],
+)
+async def test_title_outside_the_length_limits_is_refused(
+    api: httpx2.AsyncClient, length: int
+) -> None:
+    """Scenario Outline: Title outside the length limits is refused."""
+    # Given there are no todos yet (Background)
+    # When I create a todo whose title is the letter "x" repeated <length> times
+    response = await api.post("/todos", json={"title": "x" * length})
+    # Then the todo is refused as an invalid title
     assert response.status_code == 422
-    # And no todo was stored
-    assert (await client.get("/todos")).json() == []
+    # And there are still no todos
+    assert (await api.get("/todos")).json() == []
+
+
+async def test_title_of_only_spaces_is_refused(api: httpx2.AsyncClient) -> None:
+    """Scenario: Title of only spaces is refused."""
+    # Given there are no todos yet (Background)
+    # When I create a todo titled "   "
+    response = await api.post("/todos", json={"title": "   "})
+    # Then the todo is refused as an invalid title
+    assert response.status_code == 422
+    # And there are still no todos
+    assert (await api.get("/todos")).json() == []
 ```
 
 The `__init__.py` files in `src/todo_api/` and `src/todo_api/todos/` are empty.
@@ -627,6 +714,7 @@ APP_SHOWS_API_DOCS=true uv run uvicorn todo_api.main:create_app --factory --relo
 - ❌ Don't create an `httpx2.AsyncClient` per request or at module level.
 - ❌ Don't keep state in module-level variables.
 - ❌ Don't put business rules in routers or HTTP codes in services.
+- ❌ Don't put URLs, HTTP methods or status codes in feature files.
 - ❌ Don't return dicts, domain objects or ORM rows from handlers.
 - ❌ Don't read `os.environ` outside `Settings`.
 - ❌ Don't add a Protocol for something with only one implementation.
@@ -639,6 +727,7 @@ APP_SHOWS_API_DOCS=true uv run uvicorn todo_api.main:create_app --factory --relo
 - [ ] Every long-lived object is built and closed in the lifespan; no global mutable state.
 - [ ] Config comes only from `Settings`; two-choice options are positive `bool`s defaulting to `False`.
 - [ ] Domain errors become `HTTPException` only in the router, with explicit status codes.
-- [ ] Every scenario has a test that checks the status code and the exact JSON body.
+- [ ] The feature file has no URLs, HTTP methods, status codes or JSON.
+- [ ] Every scenario has a test that checks the status code and the whole JSON body in one assert (the status code only, for a 422).
 - [ ] Every test failed first because the behavior was missing.
 - [ ] The full gate passes.

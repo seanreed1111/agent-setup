@@ -1,106 +1,150 @@
 ---
 name: create-gherkin-features
-description: Read this when your task adds or changes user-visible behavior and you must write a Gherkin `.feature` file, get it approved, and turn it into plain pytest tests (uses only pytest, no pytest-bdd). Also read it when a human asks for a feature file, scenarios or acceptance criteria. Skip it for internal refactors, helpers, parsing details, bug fixes with no new behavior, or anything only a unit test would cover (section 1 decides this).
+description: Read this when your task adds or changes user-visible behavior and you must write a Gherkin `.feature` file and get the human's approval for it, or when a human asks for a feature file, scenarios or acceptance criteria. It covers whether a feature file is needed, the exact file layout, how to write each scenario, boundary cases, the self-check, and how to ask for approval. It stops at approval; writing the pytest tests is in writing-pytest-tests-from-gherkin-features.md. Skip it for internal refactors, helpers, parsing details, bug fixes with no new behavior, or anything only a unit test would cover (section 1 decides this).
 ---
 
 # Creating Gherkin feature files
 
-This guide says how to write a Gherkin feature file that describes a feature in plain language, get it approved, and turn it into plain pytest tests. It uses only pytest: the feature file is for people to read and approve, and the tests are written from it by hand, so no pytest-bdd or other extra dependency is needed.
+This guide tells a coding agent how to write a Gherkin feature file that describes one feature in plain language, and how to get the human to approve it. It ends at approval. When the file is approved, stop using this guide and follow `writing-pytest-tests-from-gherkin-features.md`, which turns the file into pytest tests.
+
+The feature file is for people to read and approve. No tool runs it: the tests are written from it by hand, in plain pytest, so no pytest-bdd or other dependency is needed.
+
+Follow every rule. If a rule blocks you, or a rule could be read two ways, stop and ask the human.
 
 ## Contents
 
-1. [Feature file or plain pytest test?](#1-feature-file-or-plain-pytest-test)
-2. [Where the files go](#2-where-the-files-go)
-3. [The order of work](#3-the-order-of-work)
-4. [Writing a feature](#4-writing-a-feature)
-5. [Background, Rule and Scenario Outline](#5-background-rule-and-scenario-outline)
-6. [Tags](#6-tags)
-7. [Turning a feature file into pytest tests](#7-turning-a-feature-file-into-pytest-tests)
-8. [Check before you hand it over](#8-check-before-you-hand-it-over)
-9. [Dos and don'ts](#9-dos-and-donts)
+1. [Do you need a feature file?](#1-do-you-need-a-feature-file)
+2. [The steps, in order](#2-the-steps-in-order)
+3. [File name and place](#3-file-name-and-place)
+4. [The file template](#4-the-file-template)
+5. [Writing steps](#5-writing-steps)
+6. [Naming scenarios](#6-naming-scenarios)
+7. [Boundary cases](#7-boundary-cases)
+8. [Worked example](#8-worked-example)
+9. [Self-check](#9-self-check)
+10. [Asking for approval](#10-asking-for-approval)
+11. [Never do these](#11-never-do-these)
 
-## 1. Feature file or plain pytest test?
+## 1. Do you need a feature file?
 
-This section helps you decide whether something belongs in a feature file at all.
+This section decides whether this guide applies at all.
 
-| Put it in a `.feature` file | Keep it in a plain pytest test only |
+| Write a `.feature` file for | Write only a plain pytest unit test for |
 |---|---|
 | Behavior a user, product owner or domain expert would recognize | Internal logic, helpers, parsing details |
-| A few representative examples of a rule | Exhaustive edge cases and long input tables |
-| Outcomes in domain words ("the exposure is flagged") | Exact error codes, log fields, types |
+| A few examples that show a business rule, with its boundaries | Exhaustive edge cases and long input tables |
+| Outcomes in domain words ("the withdrawal is refused") | Exact error codes, log fields, types |
 | Flows through the public API | One class or function in isolation |
 
-If no one outside the team would ever read the scenario, it's a unit test. Don't check the same thing in both places.
+Ask yourself: "Would anyone outside the team ever read this scenario?" If no, it is a unit test: stop using this guide and write the unit test in its own module. Never check the same thing in both a feature file and a unit test.
 
-Boundaries of a business rule (below, at and above a limit) go in the feature file, as `Examples` rows (section 4). Exhaustive or internal edge cases go in plain pytest.
+If you can't tell, stop and ask the human.
 
-## 2. Where the files go
+## 2. The steps, in order
 
-This section sets the file names and paths.
+This section is the whole procedure. Do the steps in this order and never skip ahead.
 
-- **Feature file:** `tests/features/<feature>.feature`, one `Feature` per file and one file per capability.
-- **Test module:** `tests/test_<feature>.py`, exactly one per feature file, with the same `<feature>` name.
-- **Grouping by area:** start the name with its area, so related features sort together: `tests/features/cart_total.feature`, `tests/features/cart_discounts.feature`.
+1. **Decide** with section 1. If you don't need a feature file, stop here.
+2. **Check for an existing file.** Look in `tests/features/` for a file about the same capability.
+   - If one exists and the human has approved it, you may not edit it on your own. Write the change you want as a short before-and-after, show it to the human and wait for a yes.
+   - If none exists, go on.
+3. **List the rules.** Write down each business rule the task adds or changes, one sentence each. Each acceptance criterion from the task gives at least one rule. If you can't write a rule as one clear sentence, stop and ask.
+4. **List the boundaries** of each rule with the table in section 7.
+5. **Write the file** with the template in section 4 and the rules in sections 5 to 7.
+6. **Run the self-check** in section 9 and fix everything it finds.
+7. **Ask for approval** with the message in section 10. Then stop. Write no tests and no code.
+8. **Handle the reply** as section 10 says.
+9. **After approval,** follow `writing-pytest-tests-from-gherkin-features.md`. From now on, the feature file never changes without the human's yes.
 
-## 3. The order of work
+## 3. File name and place
 
-This section gives the steps in the order they must happen. Never skip ahead.
+This section sets the file name and path.
 
-1. **Write the feature file.** No tests and no code yet.
-2. **Get it approved.** Show the human the feature file and stop. Wait for an explicit approval. If they ask for changes, make them and ask again.
-3. **Write the tests** from the approved file (section 7). Run them and confirm every one fails because the behavior is missing, not because of an import error or typo.
-4. **Write the code** that makes them pass, one scenario at a time.
+- **Path:** `tests/features/<feature>.feature`.
+- **One capability per file,** with exactly one `Feature:` in it.
+- **`<feature>`** is lowercase words joined by `_`, starting with the area so related files sort together: `account_withdrawals.feature`, `account_deposits.feature`, `cart_total.feature`.
+- The tests for it will go in `tests/test_<feature>.py`, with the same `<feature>`. You don't write that file now; just pick a name that works for both.
 
-Once a feature file is approved, don't change it without the human's yes. If a scenario can't be built as written, stop and propose a change to the feature file.
+## 4. The file template
 
-## 4. Writing a feature
-
-This section shows a complete feature file, then the rules it follows. The same cart example runs through the rest of this guide.
+This section gives the exact layout. Copy it and fill it in.
 
 ```gherkin
-@cart
-Feature: Cart total
-  Shoppers see what they will pay before they check out.
+@<area>
+Feature: <Capability in a few words>
+  <One sentence: who gets what, and why it matters.>
 
   Background:
-    Given a cart with items priced 250 and 100 cents
+    Given <starting state every scenario in this file shares>
 
-  Rule: The total is the sum of the item prices
+  Rule: <The business rule, as one sentence>
 
-    Scenario: Total of several items
-      When I ask for the total
-      Then the total is 350 cents
+    Scenario: <Condition and outcome>
+      Given <extra starting state, only if needed>
+      When <one action>
+      Then <one exact, observable result>
+      And <another exact result, only if needed>
 
-  Rule: A discount code takes a percentage off the total
-
-    Scenario Outline: Discount codes reduce the total
-      Given the discount code <code> is applied
-      When I ask for the total
-      Then the total is <total> cents
+    Scenario Outline: <Condition and outcome>
+      When <one action using <column_name>>
+      Then <one exact result using <other_column>>
 
       Examples:
-        | code   | total |
-        | SAVE10 | 315   |
-        | SAVE50 | 175   |
+        | column_name | other_column |
+        | value       | value        |
+        | value       | value        |
 ```
 
-- **Title and why:** give the `Feature` a title and a one-line description of why it exists.
-- **Declarative, not procedural:** write "When I submit the order", not "When I click the blue button and wait 2 seconds". No CSS selectors, URLs, SQL or class names.
-- **One rule per scenario:** a few `Given` steps, one `When`, then `Then` steps. Use `And` or `But` for extra steps of the same kind.
-- **3 to 7 steps** per scenario, counting the `Background`.
-- **Domain words:** use the words the project already uses for things, not new synonyms.
-- **Readable by a non-programmer:** every step should make sense to someone who has never seen the code.
-- **Independent:** a scenario never depends on another scenario or on run order. Each becomes its own pytest test.
+Layout rules:
 
-### What each keyword is for
+- **Indentation:** 2 spaces per level, never tabs. `Feature` at column 0; `Background` and `Rule` indented 2; `Scenario` indented 4; steps and `Examples` indented 6; table rows indented 8. Steps under `Background` are indented 4.
+- **Tag:** exactly one tag, on the line above `Feature:`, naming the area: the first word of the file name (`@account` for `account_withdrawals.feature`). Tags are labels for people only. Add no other tags.
+- **Description:** exactly one line under `Feature:`, saying why the feature exists.
+- **Background:** use it only when every scenario in the file starts with the same `Given` steps. It holds only `Given` (and `And`) steps, one or two lines. Leave it out otherwise.
+- **Rule:** put every scenario under a `Rule:`. Each `Rule:` is one business rule from step 3 of section 2. Its title states the rule as a sentence. A rule has one or more scenarios.
+- **Scenario or Scenario Outline:** use a `Scenario` for one example. Use a `Scenario Outline` when two or more examples run the same steps with different values, which is usually the boundary rows from section 7.
+- **Examples tables:**
+  - Column names are lowercase words joined by `_`, such as `amount` or `new_balance`. Each `<column_name>` in a step must match a column, and each column must appear in a step.
+  - Every row of one outline must have the same kind of outcome: all of them a value, or all of them a refusal. If some rows succeed and some are refused, split them into two outlines (the test for an outline can't branch).
+  - At most 6 rows. If you need more, the extra rows are internal edge cases and belong in a unit test.
+  - One `Examples:` block per outline.
+- **Not allowed:** step data tables, doc strings (`"""` blocks), `*` steps, comments (`#`) and blank lines inside a scenario. Each step is one line, so it can be copied into a test as a comment.
 
-- `Given` sets up state. It never triggers the behavior under test.
-- `When` is one action.
-- `Then` states an observable result. It never performs an action.
+## 5. Writing steps
 
-### Naming a scenario
+This section is about the `Given`, `When` and `Then` lines themselves.
 
-Name the condition and the outcome: `Scenario: Discount code is rejected after it expires`. Never "Test 1" or "User tries a code". The test name and docstring come from this name.
+### What each keyword does
+
+- **`Given`** sets up the starting state. It never triggers the behavior under test.
+- **`When`** is exactly one action: the behavior under test. Every scenario has exactly one `When`, written in the scenario itself. The `Background` never has a `When`.
+- **`Then`** states one observable result. It never performs an action.
+- **`And`** and **`But`** continue the keyword before them: an `And` after a `Then` is another result.
+
+### Rules for every step
+
+- **Declarative, not procedural.** Say what happens, not how: "When I submit the order", not "When I click the blue button and wait 2 seconds". No CSS selectors, URLs, HTTP methods, SQL, file paths, class or function names.
+- **Domain words.** Use the words the project and the task already use. Never invent a synonym. Use the same wording for the same step everywhere in the file.
+- **Exact values.** Write numbers with their unit ("100 dollars", "250 cents"). Put text inputs in double quotes (`"laptop"`). Never "some", "something", "a few", "properly", "correctly" or "works".
+- **3 to 7 steps per scenario,** counting the `Background` steps.
+- **Readable by a non-programmer.** Every step should make sense to someone who has never seen the code.
+- **Independent scenarios.** A scenario never depends on another scenario or on the order they run in.
+
+### Every `Then` must be checkable
+
+A test will assert each `Then` line, so each one must name an exact result. Allowed kinds:
+
+| Kind | Example |
+|---|---|
+| A value | `Then the balance is 70 dollars` |
+| A text | `Then the greeting is "Hello, Ada"` |
+| A list, in order | `Then the results are "a", "b" and "c"` |
+| A yes/no state | `Then the order is marked as paid` |
+| A refusal with its reason | `Then the withdrawal is refused for insufficient funds` |
+| A state that did not change | `And the balance is still 100 dollars` |
+| A message sent to an outside system | `Then a receipt email is sent to "ada@example.com"` |
+
+After every refusal, add an `And ... is still ...` line for the state the refused action would have changed.
 
 ### Bad and good
 
@@ -113,7 +157,7 @@ When the checkout endpoint receives a POST with the cart id
 When I check out
 ```
 
-Several behaviors in one scenario (split it into one scenario per behavior):
+Several behaviors in one scenario. Split it into one scenario per behavior:
 
 ```gherkin
 # Bad
@@ -131,24 +175,39 @@ When I search for something
 Then I see some results
 # Good
 When I search for "laptop"
-Then I see a list of laptops
+Then the results are "Laptop 13" and "Laptop 15"
 ```
 
-### Boundary cases
+## 6. Naming scenarios
 
-For each rule the feature touches, write one `Examples` row for every case below that applies. Use a `Scenario Outline` so this stays short.
+This section says how to name a `Scenario` or `Scenario Outline`.
+
+- Name the condition and the outcome: `Withdrawal over the balance is refused`, `Discount code is rejected after it expires`.
+- Start with a capital letter. Use only letters, digits and spaces. No punctuation, no quotes and no `<placeholders>`.
+- Never "Test 1", "Happy path" or "User tries a code".
+- Every scenario name in the file is different.
+
+The test name and docstring will be built from this name, so choose it carefully.
+
+## 7. Boundary cases
+
+This section makes sure the feature file shows where each rule starts and stops, not only the happy path.
+
+For each rule from step 3 of section 2, find every row below that applies, and cover each case it lists with one scenario or one `Examples` row.
 
 | The rule has | Cover |
 |---|---|
-| A boolean flag | Both states. The `Then` also says the opposite behavior does not happen. |
-| A numeric threshold | Below, at and above it |
+| A yes/no flag | Both states. The `Then` also says the opposite behavior does not happen. |
+| A numeric limit | Below, at and above it |
 | A range | Below the minimum, at the minimum, inside, at the maximum, above the maximum |
 | A collection | Empty, one item, many items |
 | A text input | Empty, whitespace only, and at and over any length limit |
 | A state change | Each allowed change, plus one disallowed change that is refused |
 
+A numeric limit as an outline:
+
 ```gherkin
-Scenario Outline: Free shipping starts at 5000 cents
+Scenario Outline: Shipping is free from 5000 cents
   Given a cart totaling <total> cents
   When I ask for the shipping cost
   Then the shipping cost is <shipping> cents
@@ -160,102 +219,119 @@ Scenario Outline: Free shipping starts at 5000 cents
     | 5001  | 0        |
 ```
 
-If a rule has no boundary of these kinds, don't invent one.
+If a rule has none of these, don't invent a boundary. If a boundary's expected result isn't in the task, stop and ask the human what it should be; never guess an outcome.
 
-## 5. Background, Rule and Scenario Outline
+## 8. Worked example
 
-This section covers the three structures that keep a feature file short.
+This section shows a complete feature file that follows every rule above. `writing-pytest-tests-from-gherkin-features.md` uses this same file for its worked example.
 
-- **Background** holds only `Given` steps that every scenario in the file shares. Keep it to a line or two.
-- **Rule** groups the scenarios that illustrate one business rule. Its title states the rule.
-- **Scenario Outline** runs the same steps over several rows of an `Examples` table. `<name>` placeholders are filled from the table's columns. Keep the table small and meaningful, usually the boundary cases. A long table belongs in a plain parametrized pytest test instead.
-- You can have several `Examples` blocks under one outline, each with its own tag, such as `@positive` and `@negative`.
+The task: "Account holders can withdraw money, but only a positive amount, and never more than their balance."
 
-## 6. Tags
+The rules from step 3 of section 2, and their boundaries from section 7:
 
-This section says what tags are for here.
+- A positive amount up to the balance is paid out. This is a range from 1 to the balance: at the minimum (1), inside (99), at the maximum (100).
+- An amount over the balance is refused: above the maximum (101).
+- An amount of zero or less is refused: below the minimum (0), and a negative amount.
 
-Tags such as `@cart` are labels for people reading the feature file. Because the tests are plain pytest, a tag doesn't become a pytest marker by itself. Don't add pytest markers to match tags unless the human asks, because registering markers means editing `pyproject.toml`, and an unregistered marker fails a strict pytest run.
+The paid-out rows and the refused rows have different kinds of outcome, so they are in separate scenarios.
 
-## 7. Turning a feature file into pytest tests
+`tests/features/account_withdrawals.feature`:
 
-This section maps each part of the feature file to plain pytest, then shows the tests for the cart example.
+```gherkin
+@account
+Feature: Account withdrawals
+  Account holders can take money out, but never more than they have.
 
-| In the feature file | In `tests/test_<feature>.py` |
-|---|---|
-| The `.feature` file | One test module, with a docstring naming the feature file |
-| `Scenario: <name>` | One test, `test_<scenario_in_snake_case>`, with the docstring `Scenario: <exact name>` |
-| `Scenario Outline: <name>` | One test with `@pytest.mark.parametrize`, one parameter per `Examples` column, with the docstring `Scenario Outline: <exact name>` |
-| `Background` | A small typed helper or fixture that every test calls first |
-| Each `Given` / `When` / `Then` / `And` line | Copied as a comment above the code that does it |
-| `Rule:` | Nothing extra; the scenarios under it become tests as usual |
+  Background:
+    Given an account with a balance of 100 dollars
 
-If the function under test doesn't exist yet, add only its typed signature with `raise NotImplementedError` as the body, so the tests fail for the right reason.
+  Rule: A positive amount up to the balance is paid out
 
-The tests for the cart feature above:
+    Scenario Outline: Withdrawal up to the balance is paid out
+      When I withdraw <amount> dollars
+      Then the balance is <balance> dollars
 
-```python
-"""Tests for tests/features/cart_total.feature."""
+      Examples:
+        | amount | balance |
+        | 1      | 99      |
+        | 99     | 1       |
+        | 100    | 0       |
 
-import pytest
+  Rule: An amount over the balance is refused
 
-from my_app.cart import Cart
+    Scenario: Withdrawal of 1 dollar over the balance is refused
+      When I withdraw 101 dollars
+      Then the withdrawal is refused for insufficient funds
+      And the balance is still 100 dollars
 
+  Rule: An amount of zero or less is refused
 
-def _cart_with_items() -> Cart:
-    """Background: a cart with items priced 250 and 100 cents."""
-    return Cart(prices=[250, 100])
+    Scenario Outline: Withdrawal of zero or less is refused
+      When I withdraw <amount> dollars
+      Then the withdrawal is refused as an invalid amount
+      And the balance is still 100 dollars
 
-
-def test_total_of_several_items() -> None:
-    """Scenario: Total of several items."""
-    # Given a cart with items priced 250 and 100 cents
-    cart = _cart_with_items()
-    # When I ask for the total
-    total = cart.total()
-    # Then the total is 350 cents
-    assert total == 350
-
-
-@pytest.mark.parametrize(
-    ("code", "expected_total"),
-    [("SAVE10", 315), ("SAVE50", 175)],
-)
-def test_discount_codes_reduce_the_total(code: str, expected_total: int) -> None:
-    """Scenario Outline: Discount codes reduce the total."""
-    # Given a cart with items priced 250 and 100 cents
-    cart = _cart_with_items()
-    # And the discount code <code> is applied
-    cart.apply_discount(code)
-    # When I ask for the total
-    total = cart.total()
-    # Then the total is <total> cents
-    assert total == expected_total
+      Examples:
+        | amount |
+        | 0      |
+        | -5     |
 ```
 
-This module passes the strict ruff, ty and pytest settings from the README, with pytest 9.2.0, ruff 0.17.8 and ty 1.5.0.
+What to notice: one `When` per scenario; every `Then` is an exact value or a named refusal; each refusal is followed by a "still" line; the range is covered at both ends and past both ends; every step reads as plain English.
 
-## 8. Check before you hand it over
+## 9. Self-check
 
-This section is the checklist for the feature file and its tests.
+This section is the checklist to run before you ask for approval. Fix every "no" first.
 
-1. Read the feature file aloud. It should make sense to someone who has never seen the code.
-   - Every scenario has one `When`, a name that states condition and outcome, and no vague words such as "something", "some" or "properly".
-   - Every threshold, range, flag, collection and text input the feature touches has its boundary rows (section 4).
-2. Every scenario has exactly one test, named from the scenario, with the exact scenario name in its docstring.
-3. Every step line appears as a comment in its test.
-4. Every test failed before the code was written, for the reason you expected.
-5. The full gate passes.
+1. The file is at `tests/features/<feature>.feature` and has one tag, one `Feature:`, and a one-line description.
+2. Indentation is 2 spaces per level, with no tabs.
+3. Every scenario is under a `Rule:` whose title is one sentence.
+4. Every scenario has exactly one `When`, and 3 to 7 steps counting the `Background`.
+5. No step mentions a URL, HTTP method, SQL, file path, selector, class or function.
+6. No step says "some", "something", "a few", "properly", "correctly" or "works".
+7. Every `Then` and following `And` is one of the kinds in section 5, with an exact value or reason.
+8. Every refusal is followed by an `And ... is still ...` line.
+9. Every scenario name states condition and outcome, uses only letters, digits and spaces, and is different from the others.
+10. Every `<placeholder>` matches an `Examples` column, column names are lowercase with `_`, and every row of an outline has the same kind of outcome.
+11. Every limit, range, flag, collection, text input and state change has its boundary cases from section 7.
+12. Read the file aloud. Someone who has never seen the code understands every line.
 
-## 9. Dos and don'ts
+## 10. Asking for approval
 
-- ✅ Get the feature file approved before writing any test.
-- ✅ Describe what the user gets, in domain words.
-- ✅ Keep one rule per scenario and 3 to 7 steps.
-- ✅ Use a Scenario Outline for a few boundary cases, and plain parametrized pytest for long tables.
-- ✅ Test both sides of every boundary, not only the happy path.
-- ❌ Don't put two behaviors in one scenario, or make one scenario depend on another.
-- ❌ Don't put UI details, URLs, SQL or class names in steps.
-- ❌ Don't change an approved feature file without the human's yes.
-- ❌ Don't add pytest-bdd or another dependency for this; the tests are plain pytest.
-- ❌ Don't put internal edge cases in a feature file; they belong in unit tests.
+This section says exactly how to ask and what counts as a yes.
+
+Send the human this message, filled in, and then stop:
+
+````text
+Feature file for review: tests/features/<feature>.feature
+
+```gherkin
+<the whole file, exactly as saved>
+```
+
+Rules covered:
+- <rule 1>
+- <rule 2>
+
+Questions: <anything you were unsure about, or "none">
+
+Please reply "approved", or tell me what to change. I won't write tests or code until you approve.
+````
+
+What to do with the reply:
+
+- **Approval** is a reply that clearly approves this file, such as "approved", "yes", "looks good, go ahead" or "LGTM". Go to step 9 of section 2.
+- **Change requests:** make exactly the changes asked for, run the self-check in section 9 again, and send the whole message again. Don't change anything else.
+- **Anything else** (a question, a comment without a decision, no reply) is not approval. Answer any question, then ask again for approval. Never start the tests on a guess.
+
+## 11. Never do these
+
+- Never write a test or code before the human approves the feature file.
+- Never change an approved feature file without the human's yes, even to fix a typo.
+- Never put two behaviors, or two `When` steps, in one scenario.
+- Never make one scenario depend on another.
+- Never put UI details, URLs, SQL, file paths, class or function names in steps.
+- Never mix success rows and refusal rows in one outline.
+- Never invent an expected outcome the task doesn't give; ask instead.
+- Never put internal edge cases in a feature file; they belong in unit tests.
+- Never add pytest-bdd or another dependency for feature files.
