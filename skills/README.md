@@ -29,6 +29,7 @@ Claude Code looks in `.claude/skills/`. To use these there, symlink: `ln -s ../s
 | `writing-docker-compose-files-with-protected-secrets` | You write a Dockerfile or compose file, or pass secrets to containers. |
 | `running-commands-with-the-openai-api-key` | A command needs the OpenAI key (bundles `settings.py`). |
 | `running-commands-with-the-mistral-api-key` | A command needs the Mistral key (bundles `settings.py`). |
+| `running-uv-commands-with-api-keys` | You run a uv command that needs the OpenAI key, the Mistral key or both (which prefix to use). |
 | `gitleaks-install-instructions` | You set up secret scanning, or need a fake key in a test. |
 | `steps-log-and-decisions-log` | You start multi-step work and must track steps and decisions. |
 | `design-execution-sequence` | A human hands you a requirements document to plan. |

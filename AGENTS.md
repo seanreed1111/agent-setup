@@ -22,6 +22,7 @@ the full guide only when its description matches your task. See `skills/README.m
 7. Never read secret locations: `~/.config/`, `~/.ssh/`, `~/.aws/`, `~/.netrc`, `.env*`
    files. Never print environment variables: no `env`, `printenv`, `set`, `echo $NAME`,
    and no code that dumps `os.environ`. If you need a value from either, ask the human.
+   For the OpenAI and Mistral API keys, use the wrappers in section 1 instead.
    Tools such as `uv` and `ruff` reading their own config is fine.
 8. Always use the shell to find today's date (`date +%F`). Never rely on the date in your
    context or on your training knowledge. Do this before anything that needs a date, such
@@ -67,6 +68,22 @@ verified compatibility reason, and say why in your report. `uv run python -c` an
 ```bash
 uv run ruff format . && uv run ruff check . && uv run ty check && uv run pytest --maxfail=1
 ```
+
+### Commands that need an API key
+
+The OpenAI and Mistral keys are never in your shell. Never set, export or read them. Put a
+wrapper in front of the `uv` command instead, and the key exists only inside that command:
+
+| The command needs | Run it as |
+|---|---|
+| OpenAI | `~/.local/bin/with-openai uv run my-app ingest` |
+| Mistral | `~/.local/bin/with-mistral uv run my-app ingest` |
+| Both | `~/.local/bin/with-openai ~/.local/bin/with-mistral uv run my-app ingest` |
+
+If you see `OPENAI_API_KEY is not set` or `MISTRAL_API_KEY is not set`, rerun the same
+command with the missing wrapper added at the front, keeping any wrapper it already had. If
+a wrapper says its key file is missing or empty, stop and tell the human. Details are in
+`skills/running-uv-commands-with-api-keys/SKILL.md`.
 
 ## 2. The loop: one small feature per cycle
 
