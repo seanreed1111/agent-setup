@@ -23,9 +23,10 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 | `skills/running-commands-with-the-openai-api-key/` | How to give the OpenAI API key to one command at a time with the `with-openai` wrapper, keep it away from the agent, and make commands fail fast with the fix when the wrapper is missing. |
 | `skills/running-commands-with-the-mistral-api-key/` | The same setup for the Mistral API key: the `with-mistral` wrapper and a `settings.py` that reads `MISTRAL_API_KEY` from the environment only. |
 | `skills/running-uv-commands-with-api-keys/` | For the agent: which wrapper to put in front of a `uv` command that needs the OpenAI key, the Mistral key or both, and what to do when one is missing. |
-| `skills/design-execution-sequence/` | A prompt-as-skill that turns a requirements document into an ordered execution sequence of small steps. Writes no code. |
+| `skills/planning-build-steps-from-requirements/` | A prompt-as-skill that turns a requirements document into an ordered execution sequence of small steps. Writes no code. |
 | `skills/docling-ingestion-steps/` | The exact files for the rag-101 PDF ingestion stage (Docling conversion with a cache, chunking by section, folder ingestion), in three small cycles. |
 | `skills/uv-project-setup/` | The owner's uv rules: `uv init` with Hatchling, Python 3.12+, src layout, tests inside `src/`, dependencies changed only through uv. |
+| `skills/checking-installed-package-apis/` | For the agent: the installed `.venv` packages are the only APIs it may use, with one lookup command per question and what to do when a name or package is missing. |
 | `skills/running-commands-with-the-openai-api-key/settings.py` | The pydantic-settings module that guide uses: reads `OPENAI_API_KEY` from the environment only and exits with a fix message when it is missing. Copy it into `src/<pkg>/`. |
 | `skills/running-commands-with-the-mistral-api-key/settings.py` | The Mistral version of that module: reads `MISTRAL_API_KEY` from the environment only. Copy it into `src/<pkg>/`. |
 | `skills/gitleaks-install-instructions/gitleaks.toml` | The gitleaks config that guide uses: gitleaks' built-in rules plus Mistral key rules, with `FAKEFAKEFAKE` test keys allowed. Copy it to the repo root as `.gitleaks.toml`. |

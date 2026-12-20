@@ -5,6 +5,8 @@ Rules for coding agents in this repo. Read all of it before every task.
 Task guides live in `skills/<name>/SKILL.md`. Before a task, read only the frontmatter
 (`name` and `description`) of each one, for example `head -5 skills/*/SKILL.md`, and open
 the full guide only when its description matches your task. See `skills/README.md`.
+If you are asked to plan a build from a requirements document, read
+`skills/planning-build-steps-from-requirements/SKILL.md` first.
 
 ## Hard rules
 
@@ -20,7 +22,8 @@ the full guide only when its description matches your task. See `skills/README.m
 6. If anything is unclear, or a rule blocks you, stop and ask. Stopping is always allowed
    and never counts as failing.
 7. Never read secret locations: `~/.config/`, `~/.ssh/`, `~/.aws/`, `~/.netrc`, `.env*`
-   files. Never print environment variables: no `env`, `printenv`, `set`, `echo $NAME`,
+   files. The one exception is `.env.example`: it is committed, holds no values, and may be
+   read and edited (never put a real value in it). Never print environment variables: no `env`, `printenv`, `set`, `echo $NAME`,
    and no code that dumps `os.environ`. If you need a value from either, ask the human.
    For the OpenAI and Mistral API keys, use the wrappers in section 1 instead.
    Tools such as `uv` and `ruff` reading their own config is fine.
@@ -33,6 +36,16 @@ the full guide only when its description matches your task. See `skills/README.m
    the installed source (section 5). Never write a third-party call from memory alone.
 10. Never change a package's version to make your code fit. Make the code fit the locked
     version. If you think the version itself is the problem, stop and ask.
+11. The packages installed in this repo's `.venv` are the only APIs you may use. Your only
+    sources for what a package offers are the installed code, `uv run python -m pydoc` and
+    `uv run python -c` (section 5). Never use web search, web docs, MCP doc tools, examples
+    or memory for this. Only import:
+    (a) the standard library, or
+    (b) a package listed by `uv tree --depth 1` (a direct dependency).
+    Never import a transitive dependency, and never import a package that is not installed.
+    If you need one, stop and ask (section 3). Never `pip install` it, and never add it just
+    to get an API that is missing. The `checking-installed-package-apis` skill has one
+    command per lookup.
 
 Starter Stack: Python 3.12+, uv, ruff, ty and pytest, each at the latest version on the day
 the project is created. Versions are never pinned by hand: `uv.lock` records what is
@@ -171,6 +184,8 @@ Explain in two or three sentences and wait for an answer if:
 5. The same gate failure survives 3 fix attempts (section 7).
 6. A third-party API you need does not exist in the locked version, or section 5 does not
    settle how to call it. Say what you looked up and what you found.
+7. You need a package that is not in `uv tree --depth 1`, or you would import a transitive
+   dependency (Hard rule 11).
 
 ## 4. Code rules
 
@@ -316,8 +331,8 @@ Feature file: <path>, approved by the human
 Red: <the failing pytest summary from before any code was written>
 Done: <acceptance criteria, each checked>
 Files changed: <list> (<git diff --shortstat output>)
-Library APIs: <pkg>==<version> for each package used; each new import or call checked
-  with <command> (or "no third-party calls changed")
+Library APIs: <pkg>==<version> for each package used; for each new import or call, the
+  command you ran and the output line that proved it (or "no third-party calls changed")
 Gate: format <output> | check <output> | ty <output> | pytest <output>
 Test-specific code: none, or list each branch that exists only for a test
 Commit: <hash> <message>

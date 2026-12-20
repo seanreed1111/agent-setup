@@ -30,9 +30,10 @@ Claude Code looks in `.claude/skills/`. To use these there, symlink: `ln -s ../s
 | `running-commands-with-the-openai-api-key` | A command needs the OpenAI key (bundles `settings.py`). |
 | `running-commands-with-the-mistral-api-key` | A command needs the Mistral key (bundles `settings.py`). |
 | `running-uv-commands-with-api-keys` | You run a uv command that needs the OpenAI key, the Mistral key or both (which prefix to use). |
+| `checking-installed-package-apis` | You are about to import or call a third-party package: look up what the installed `.venv` version offers. |
 | `gitleaks-install-instructions` | You set up secret scanning, or need a fake key in a test. |
 | `steps-log-and-decisions-log` | You start multi-step work and must track steps and decisions. |
-| `design-execution-sequence` | A human hands you a requirements document to plan. |
+| `planning-build-steps-from-requirements` | A human hands you a requirements document to plan. |
 | `docling-ingestion-steps` | You build the rag-101 PDF ingestion stage. |
 | `uv-project-setup` | You create a Python project, or change dependencies, packaging or tool config (the owner's uv rules). |
 

@@ -1,5 +1,5 @@
 ---
-name: design-execution-sequence
+name: planning-build-steps-from-requirements
 description: Read this when a human gives you a requirements document and asks you to plan the build: you write no code and produce one Markdown execution sequence that splits the requirements into small ordered steps, each leaving the app working. It spells out every phase, gives a template and ends with a checklist. Skip it when there is no requirements document or when you are asked to implement.
 ---
 
@@ -28,8 +28,9 @@ and ask, stop and ask.
 ## Rules
 
 1. **Plan only.** Do not create, change or delete any file except the output file.
-2. **Never read secrets.** Do not open `.env*` files, `~/.config/`, `~/.ssh/`, `~/.aws/` or
-   `~/.netrc`, and do not print environment variables.
+2. **Never read secrets.** Do not open `.env*` files (except the committed, value-free
+   `.env.example`), `~/.config/`, `~/.ssh/`, `~/.aws/` or `~/.netrc`, and do not print
+   environment variables.
 3. **Don't invent.** Every requirement ID, file name, function name, command and
    acceptance criterion you mention must come from a file you read. If a name you need
    isn't defined anywhere, describe the thing in words and add an open question.
