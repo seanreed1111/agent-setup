@@ -21,10 +21,12 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 | `skills/gitleaks-install-instructions/` | How to install gitleaks on WSL from the release binary and set it up to block secrets, with `FAKEFAKEFAKE` allowed in test values. |
 | `skills/python-exception-handling-best-practices/` | How to raise, catch, chain, log and test errors in async code, and where domain errors become HTTP codes, with a worked example that passes the gate. |
 | `skills/running-commands-with-the-openai-api-key/` | How to give the OpenAI API key to one command at a time with the `with-openai` wrapper, keep it away from the agent, and make commands fail fast with the fix when the wrapper is missing. |
+| `skills/running-commands-with-the-mistral-api-key/` | The same setup for the Mistral API key: the `with-mistral` wrapper and a `settings.py` that reads `MISTRAL_API_KEY` from the environment only. |
 | `skills/design-execution-sequence/` | A prompt-as-skill that turns a requirements document into an ordered execution sequence of small steps. Writes no code. |
 | `skills/docling-ingestion-steps/` | The exact files for the rag-101 PDF ingestion stage (Docling conversion with a cache, chunking by section, folder ingestion), in three small cycles. |
 | `skills/uv-project-setup/` | The owner's uv rules: `uv init` with Hatchling, Python 3.12+, src layout, tests inside `src/`, dependencies changed only through uv. |
 | `skills/running-commands-with-the-openai-api-key/settings.py` | The pydantic-settings module that guide uses: reads `OPENAI_API_KEY` from the environment only and exits with a fix message when it is missing. Copy it into `src/<pkg>/`. |
+| `skills/running-commands-with-the-mistral-api-key/settings.py` | The Mistral version of that module: reads `MISTRAL_API_KEY` from the environment only. Copy it into `src/<pkg>/`. |
 
 The guides are agent-neutral skills, one folder each under `skills/` with a `SKILL.md` and frontmatter; see `skills/README.md`.
 
