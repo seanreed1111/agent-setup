@@ -1,9 +1,17 @@
 ---
 name: running-commands-with-the-openai-api-key
-description: Read this when code or a command needs the OpenAI API key (embeddings, chat, any OpenAI client), when you see "OPENAI_API_KEY is not set", or when you set up the with-openai wrapper or settings.py in a project. Never read the key file, create a .env file or export the key to fix a missing key. Skip it for any other task.
+description: Read this when code or a command needs the OpenAI API key (embeddings, chat, any OpenAI client), when you see "OPENAI_API_KEY is not set", or when you set up the with-openai wrapper or settings.py in a project. Built to keep the OpenAI API key out of the parent (agent or shell) environment. Every uv command that needs the key must run through ~/.local/bin/with-openai, e.g. `~/.local/bin/with-openai uv run my-app ingest`. Never read the key file, create a .env file or export the key to fix a missing key. Skip it for any other task.
 ---
 
 # Running commands with the OpenAI API key
+
+> **Required.** This setup is built to protect the OpenAI API key from ever being loaded into the parent environment, meaning your shell or the coding agent's shell. The key exists only inside the one child command that needs it. So every `uv` command that needs the key (`uv run`, `uv run pytest` for tests that call OpenAI, any script or entry point that uses an OpenAI client) **must** be run through `~/.local/bin/with-openai`:
+>
+> ```bash
+> ~/.local/bin/with-openai uv run my-app ingest
+> ```
+>
+> Running the same `uv` command without the wrapper fails on purpose with `OPENAI_API_KEY is not set`. The fix is always to rerun it with the `~/.local/bin/with-openai` prefix, never to export the key, read the key file or create a `.env` file.
 
 This guide gives the OpenAI API key to one command at a time and keeps it away from the coding agent. It has two parts that work together:
 
@@ -93,11 +101,13 @@ What each part does:
 - `$(< "$key_file")` reads the file and drops the trailing newline.
 - `exec "$@"` replaces the wrapper with your command, so exit codes and signals pass straight through.
 
-Use it in front of any command that needs the key:
+Use it in front of every `uv` command that needs the key. This is required, not optional: the key is never in the parent environment, so the wrapper is the only way a command gets it:
 
 ```bash
-with-openai uv run my-app ingest
+~/.local/bin/with-openai uv run my-app ingest
 ```
+
+If `~/.local/bin` is on your `PATH`, plain `with-openai uv run ...` runs the same script.
 
 ## 4. Add settings.py to the project
 
@@ -221,6 +231,7 @@ with-openai uv run my-app ingest; echo "exit=$?" # expect: it runs, exit=0
 
 Do:
 
+- Run every `uv` command that needs the key through `~/.local/bin/with-openai`, so the key stays out of the parent environment.
 - Call `require_openai_key()` as the first line of every command that needs the key, and test that it exits when the key is missing.
 - Keep the key in `~/.config/openai/api_key`, mode 600, in a directory with mode 700.
 - Use fake keys containing `FAKEFAKEFAKE` in tests, set with `monkeypatch.setenv`.
