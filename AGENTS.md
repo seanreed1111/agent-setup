@@ -126,8 +126,8 @@ Small cycles keep each commit readable on its own. These rules apply to every cy
    implementation.
 2. **Plan before code.** When a piece of work needs several cycles, write out the next few
    (typically three) as steps in `docs/steps_log.md`, each with its files and estimated size,
-   and show the human before starting the first. the `steps-log-and-decisions-log` skill in
-   `agent-setup/skills/` has the format.
+   and show the human before starting the first. The `steps-log-and-decisions-log` skill in
+   `skills/` has the format.
 3. **Split, never cram.** Clean code and good architecture come first. Never merge modules,
    drop tests, shorten names, skip error handling or otherwise distort the design to stay
    under the limit. Split at a responsibility boundary instead.

@@ -1,4 +1,4 @@
-# AGENTS.md for weak coding agents (branch: agents-md-v2)
+# AGENTS.md for weak coding agents
 
 A single `AGENTS.md` file that keeps smaller, less reliable coding agents on a tight, test-first loop in a Python project, with a human sign-off on what each feature should do before any code is written.
 
@@ -6,11 +6,11 @@ A single `AGENTS.md` file that keeps smaller, less reliable coding agents on a t
 
 Weaker coding agents tend to wander: they misread what was asked, change too much at once, skip tests, game tests to get green, and say "done" without checking. This version adds a checkpoint at the start: the agent first writes down the expected behavior in plain English that a non-programmer can read, and a human approves it. Only then does the agent write failing tests and, after that, the code. Whenever something is unclear, the agent stops and asks instead of guessing.
 
-## What's in this branch
+## What's in this repo
 
 | File | What it is |
 |---|---|
-| `AGENTS.md` | The agent instructions (this branch's version). |
+| `AGENTS.md` | The agent instructions. |
 | `AGENT-SETUP-README.md` | This file. |
 | `skills/README.md` | Index of the skills and how an agent reads them. |
 | `skills/writing-docker-compose-files-with-protected-secrets/` | How to write modern Docker Compose files with secrets kept out of images, env vars and git, built up from one container to a five-container stack. |
@@ -35,7 +35,7 @@ Also in the repo: `vectorstore.py`, a sample module the docling guide refers to,
 
 ## Tech stack at a glance
 
-The AGENTS.md on this branch tells the agent to use these tools, each at the latest version on the day the project is created (never pinned by hand; `uv.lock` records the result):
+AGENTS.md tells the agent to use these tools, each at the latest version on the day the project is created (never pinned by hand; `uv.lock` records the result):
 
 - **Python 3.12+**: the target language.
 - **uv**: installs dependencies and runs every command (`uv run ...`), so the agent never calls `pip` or `python` directly.
@@ -51,7 +51,7 @@ uv run ruff format . && uv run ruff check . && uv run ty check && uv run pytest 
 
 ## How this version works
 
-AGENTS.md on this branch opens with ten **Hard rules**, the first being the order of work: feature file, human approval, failing tests, code. It then has the same numbered sections as v1, with the loop extended:
+AGENTS.md opens with ten **Hard rules**, the first being the order of work: feature file, human approval, failing tests, code. It then has the same numbered sections as v1, with the loop extended:
 
 1. **Restate** the task and its acceptance criteria.
 2. **Feature file**: write `src/my_app/tests/features/<feature>.feature` with one `Scenario` per criterion, in plain `Given` / `When` / `Then` steps. No tests or code yet.
@@ -84,7 +84,7 @@ AGENTS.md expects a `pyproject.toml` that turns on the strict ruff, ty and pytes
    uv add --dev pytest ruff ty
    ```
 
-3. Copy this branch's `AGENTS.md` into the project root.
+3. Copy `AGENTS.md` and the whole `skills/` folder into the project root. AGENTS.md tells the agent to read `skills/*/SKILL.md`, so the guides must sit next to it as `skills/<name>/SKILL.md`.
 
 4. Remove the generated hello-world, because its `print` fails the lint. Delete the `[project.scripts]` table from `pyproject.toml`, then empty the package file:
 
@@ -202,10 +202,12 @@ exclude = ["**/tests"]
 
 </details>
 
-## Branches in this repo
+## Branches and versions
 
-This repo has no `main`. Each branch holds one version of the same AGENTS.md, and the branch name is how you tell them apart:
+`master` is the default and only branch. It holds the current version, which grew out of earlier ones:
 
-- `agents-md-v0`: a rules list with a red/green test loop.
-- `agents-md-v1`: v0 reorganized around a short "Hard rules" block, with less repetition of what the tools already enforce.
-- `agents-md-v2`: v1 plus a plain-language feature file that a human approves before any tests or code are written.
+- **v0**: a rules list with a red/green test loop.
+- **v1**: v0 reorganized around a short "Hard rules" block, with less repetition of what the tools already enforce.
+- **v2** (now `master`): v1 plus a plain-language feature file that a human approves before any tests or code are written, and the task guides in `skills/`.
+
+The old `agents-md-v0` to `agents-md-v3` branches were deleted on 2026-12-20.
