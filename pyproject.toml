@@ -61,6 +61,285 @@ ban-relative-imports = "all"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "typing.cast".msg = "Narrow the type with isinstance (raise on mismatch); do not cast."
 
+# Old library APIs that weak agents write from memory. Each message names the
+# replacement. Checked 2026-12-20 against langchain 1.7.0, langchain-core 1.9.5,
+# langgraph 1.3.5, langchain-community 0.4.2, pydantic 2.14.4, openai 3.74.1,
+# anthropic 2.23.0, fastapi 0.168.3, starlette 1.11.2, httpx2 2.18.1, uvicorn
+# 0.58.0, sqlalchemy 2.1.10, docling 2.159.1, docling-core 2.110.0, deepeval
+# 4.3.7, chromadb 1.5.9, langchain-chroma 1.2.0 and faiss-cpu 1.16.1.
+# A banned module also bans everything under it. numpy 2 removals and legacy
+# np.random are already caught by ruff's NPY201 and NPY002.
+# banned-api sees imports and module attributes only. Renamed methods and
+# keywords are caught by ty (all rules are errors), as long as calls pass
+# literal keyword arguments: see AGENTS.md section 4.
+
+# --- langchain 1.x: modules removed in 1.0 ---------------------------------
+"langchain.chains".msg = "Removed in langchain 1.0. Compose runnables (langchain_core.runnables) or build a langgraph StateGraph; for agents use langchain.agents.create_agent."
+"langchain.memory".msg = "Removed in langchain 1.0. Keep state with a langgraph checkpointer: create_agent(..., checkpointer=InMemorySaver())."
+"langchain_core.memory".msg = "Removed. Keep state with a langgraph checkpointer: create_agent(..., checkpointer=InMemorySaver())."
+"langchain.schema".msg = "Removed in langchain 1.0. Import from langchain_core (langchain_core.documents, langchain_core.messages, ...)."
+"langchain.text_splitter".msg = "Removed in langchain 1.0. Use langchain_text_splitters."
+"langchain.prompts".msg = "Removed in langchain 1.0. Use langchain_core.prompts."
+"langchain.output_parsers".msg = "Removed in langchain 1.0. Use structured output (create_agent(response_format=...) or model.with_structured_output) or langchain_core.output_parsers."
+"langchain.callbacks".msg = "Removed in langchain 1.0. Use langchain_core.callbacks."
+"langchain.globals".msg = "Removed in langchain 1.0. Use langchain_core.globals."
+"langchain.load".msg = "Removed in langchain 1.0. Use langchain_core.load."
+"langchain.hub".msg = "Removed in langchain 1.0. Write the prompt in code with langchain_core.prompts."
+"langchain.document_loaders".msg = "Removed in langchain 1.0. Use a standalone integration package or langchain_community.document_loaders."
+"langchain.vectorstores".msg = "Removed in langchain 1.0. Use langchain_core.vectorstores or a standalone integration package."
+"langchain.retrievers".msg = "Removed in langchain 1.0. Use vector_store.as_retriever() or a standalone integration package."
+"langchain.llms".msg = "Removed in langchain 1.0. Use a chat model: langchain.chat_models.init_chat_model or langchain_openai / langchain_anthropic."
+"langchain.docstore".msg = "Removed in langchain 1.0. Use langchain_core.documents.Document."
+"langchain.indexes".msg = "Removed in langchain 1.0. Use langchain_core.indexing."
+"langchain.chat_models.ChatOpenAI".msg = "Not in langchain 1.x. Use langchain.chat_models.init_chat_model or langchain_openai.ChatOpenAI."
+"langchain.chat_models.ChatAnthropic".msg = "Not in langchain 1.x. Use langchain.chat_models.init_chat_model or langchain_anthropic.ChatAnthropic."
+"langchain.embeddings.OpenAIEmbeddings".msg = "Not in langchain 1.x. Use langchain_openai.OpenAIEmbeddings."
+"langchain_classic".msg = "Legacy pre-1.0 langchain API. Use langchain.agents.create_agent, langchain_core and langgraph."
+"langchain_core.pydantic_v1".msg = "Removed. Import from pydantic (v2) directly."
+
+# --- langchain 1.x: old agent APIs -> langchain.agents.create_agent ----------
+"langchain.agents.AgentExecutor".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langchain.agents.AgentType".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langchain.agents.initialize_agent".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langchain.agents.create_react_agent".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langchain.agents.create_tool_calling_agent".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langchain.agents.create_openai_functions_agent".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langchain.agents.create_openai_tools_agent".msg = "Removed in langchain 1.0. Use langchain.agents.create_agent."
+"langgraph.prebuilt.create_react_agent".msg = "Deprecated since langgraph 1.0. Use langchain.agents.create_agent."
+"langgraph.prebuilt.chat_agent_executor.create_react_agent".msg = "Deprecated since langgraph 1.0. Use langchain.agents.create_agent."
+
+# --- langgraph 1.x ------------------------------------------------------------
+"langgraph.graph.MessageGraph".msg = "Deprecated since langgraph 1.0. Use StateGraph(MessagesState) from langgraph.graph."
+"langgraph.graph.message.MessageGraph".msg = "Deprecated since langgraph 1.0. Use StateGraph(MessagesState) from langgraph.graph."
+"langgraph.prebuilt.ToolExecutor".msg = "Removed. Use langgraph.prebuilt.ToolNode."
+"langgraph.prebuilt.ToolInvocation".msg = "Removed. Use langgraph.prebuilt.ToolNode."
+"langgraph.checkpoint.memory.MemorySaver".msg = "Old alias. Use langgraph.checkpoint.memory.InMemorySaver."
+
+# --- langchain-community: classes moved to standalone packages ---------------
+# langchain-community is sunset (no longer maintained) but still allowed.
+# Removed classes that agents still write from memory:
+"langchain_community.chat_models.ChatOpenAI".msg = "Removed. Use langchain_openai.ChatOpenAI."
+"langchain_community.chat_models.AzureChatOpenAI".msg = "Removed. Use langchain_openai.AzureChatOpenAI."
+"langchain_community.chat_models.ChatAnthropic".msg = "Removed. Use langchain_anthropic.ChatAnthropic."
+"langchain_community.chat_models.ChatOllama".msg = "Removed. Use langchain_ollama.ChatOllama (package langchain-ollama: ask the human before adding it)."
+"langchain_community.vectorstores.Qdrant".msg = "Removed. Use langchain_qdrant.QdrantVectorStore (package langchain-qdrant: ask the human before adding it)."
+# Deprecated classes, each with the replacement its own deprecation notice names:
+"langchain_community.document_loaders.ApifyDatasetLoader".msg = "Deprecated. Use langchain_apify.ApifyDatasetLoader (package langchain-apify: ask the human before adding it)."
+"langchain_community.document_loaders.AstraDBLoader".msg = "Deprecated. Use langchain_astradb.AstraDBLoader (package langchain-astradb: ask the human before adding it)."
+"langchain_community.document_loaders.AzureBlobStorageContainerLoader".msg = "Deprecated. Use langchain_azure_storage.document_loaders.AzureBlobStorageLoader (package langchain-azure-storage: ask the human before adding it)."
+"langchain_community.document_loaders.AzureBlobStorageFileLoader".msg = "Deprecated. Use langchain_azure_storage.document_loaders.AzureBlobStorageLoader (package langchain-azure-storage: ask the human before adding it)."
+"langchain_community.document_loaders.BigQueryLoader".msg = "Deprecated. Use langchain_google_community.BigQueryLoader (package langchain-google-community: ask the human before adding it)."
+"langchain_community.document_loaders.DocugamiLoader".msg = "Deprecated. Use docugami_langchain.DocugamiLoader (package docugami-langchain: ask the human before adding it)."
+"langchain_community.document_loaders.GCSDirectoryLoader".msg = "Deprecated. Use langchain_google_community.GCSDirectoryLoader (package langchain-google-community: ask the human before adding it)."
+"langchain_community.document_loaders.GCSFileLoader".msg = "Deprecated. Use langchain_google_community.GCSFileLoader (package langchain-google-community: ask the human before adding it)."
+"langchain_community.document_loaders.GoogleDriveLoader".msg = "Deprecated. Use langchain_google_community.GoogleDriveLoader (package langchain-google-community: ask the human before adding it)."
+"langchain_community.document_loaders.GoogleSpeechToTextLoader".msg = "Deprecated. Use langchain_google_community.SpeechToTextLoader (package langchain-google-community: ask the human before adding it)."
+"langchain_community.document_loaders.UnstructuredAPIFileIOLoader".msg = "Deprecated. Use langchain_unstructured.UnstructuredLoader (package langchain-unstructured: ask the human before adding it)."
+"langchain_community.document_loaders.UnstructuredAPIFileLoader".msg = "Deprecated. Use langchain_unstructured.UnstructuredLoader (package langchain-unstructured: ask the human before adding it)."
+"langchain_community.document_loaders.UnstructuredFileIOLoader".msg = "Deprecated. Use langchain_unstructured.UnstructuredLoader (package langchain-unstructured: ask the human before adding it)."
+"langchain_community.document_loaders.UnstructuredFileLoader".msg = "Deprecated. Use langchain_unstructured.UnstructuredLoader (package langchain-unstructured: ask the human before adding it)."
+"langchain_community.embeddings.AzureOpenAIEmbeddings".msg = "Deprecated. Use langchain_openai.AzureOpenAIEmbeddings (package langchain-openai: ask the human before adding it)."
+"langchain_community.embeddings.BedrockEmbeddings".msg = "Deprecated. Use langchain_aws.BedrockEmbeddings (package langchain-aws: ask the human before adding it)."
+"langchain_community.embeddings.CohereEmbeddings".msg = "Deprecated. Use langchain_cohere.CohereEmbeddings (package langchain-cohere: ask the human before adding it)."
+"langchain_community.embeddings.DatabricksEmbeddings".msg = "Deprecated. Use databricks_langchain.DatabricksEmbeddings (package databricks-langchain: ask the human before adding it)."
+"langchain_community.embeddings.GigaChatEmbeddings".msg = "Deprecated. Use langchain_gigachat.GigaChatEmbeddings (package langchain-gigachat: ask the human before adding it)."
+"langchain_community.embeddings.HuggingFaceBgeEmbeddings".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEmbeddings (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.embeddings.HuggingFaceEmbeddings".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEmbeddings (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.embeddings.HuggingFaceHubEmbeddings".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEndpointEmbeddings (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.embeddings.HuggingFaceInferenceAPIEmbeddings".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEndpointEmbeddings (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.embeddings.HuggingFaceInstructEmbeddings".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEmbeddings (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.embeddings.OllamaEmbeddings".msg = "Deprecated. Use langchain_ollama.OllamaEmbeddings (package langchain-ollama: ask the human before adding it)."
+"langchain_community.embeddings.OpenAIEmbeddings".msg = "Deprecated. Use langchain_openai.OpenAIEmbeddings (package langchain-openai: ask the human before adding it)."
+"langchain_community.embeddings.SambaStudioEmbeddings".msg = "Deprecated. Use langchain_sambanova.SambaStudioEmbeddings (package langchain-sambanova: ask the human before adding it)."
+"langchain_community.embeddings.VertexAIEmbeddings".msg = "Deprecated. Use langchain_google_vertexai.VertexAIEmbeddings (package langchain-google-vertexai: ask the human before adding it)."
+"langchain_community.embeddings.VoyageEmbeddings".msg = "Deprecated. Use langchain_voyageai.VoyageAIEmbeddings (package langchain-voyageai: ask the human before adding it)."
+"langchain_community.graphs.Neo4jGraph".msg = "Deprecated. Use langchain_neo4j.Neo4jGraph (package langchain-neo4j: ask the human before adding it)."
+"langchain_community.graphs.NeptuneAnalyticsGraph".msg = "Deprecated. Use langchain_aws.NeptuneAnalyticsGraph (package langchain-aws: ask the human before adding it)."
+"langchain_community.graphs.NeptuneGraph".msg = "Deprecated. Use langchain_aws.NeptuneGraph (package langchain-aws: ask the human before adding it)."
+"langchain_community.graphs.NeptuneRdfGraph".msg = "Deprecated. Use langchain_aws.NeptuneRdfGraph (package langchain-aws: ask the human before adding it)."
+"langchain_community.llms.Anthropic".msg = "Deprecated. Use langchain_anthropic.AnthropicLLM (package langchain-anthropic: ask the human before adding it)."
+"langchain_community.llms.AzureOpenAI".msg = "Deprecated. Use langchain_openai.AzureOpenAI (package langchain-openai: ask the human before adding it)."
+"langchain_community.llms.Bedrock".msg = "Deprecated. Use langchain_aws.BedrockLLM (package langchain-aws: ask the human before adding it)."
+"langchain_community.llms.Cohere".msg = "Deprecated. Use langchain_cohere.Cohere (package langchain-cohere: ask the human before adding it)."
+"langchain_community.llms.Databricks".msg = "Deprecated. Use databricks_langchain.ChatDatabricks (package databricks-langchain: ask the human before adding it)."
+"langchain_community.llms.Fireworks".msg = "Deprecated. Use langchain_fireworks.Fireworks (package langchain-fireworks: ask the human before adding it)."
+"langchain_community.llms.GooglePalm".msg = "Deprecated. Use langchain_google_genai.GoogleGenerativeAI (package langchain-google-genai: ask the human before adding it)."
+"langchain_community.llms.HuggingFaceEndpoint".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEndpoint (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.llms.HuggingFaceHub".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEndpoint (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.llms.HuggingFacePipeline".msg = "Deprecated. Use langchain_huggingface.HuggingFacePipeline (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.llms.HuggingFaceTextGenInference".msg = "Deprecated. Use langchain_huggingface.HuggingFaceEndpoint (package langchain-huggingface: ask the human before adding it)."
+"langchain_community.llms.Ollama".msg = "Deprecated. Use langchain_ollama.OllamaLLM (package langchain-ollama: ask the human before adding it)."
+"langchain_community.llms.OpenAI".msg = "Deprecated. Use langchain_openai.OpenAI (package langchain-openai: ask the human before adding it)."
+"langchain_community.llms.OpenAIChat".msg = "Deprecated. Use langchain_openai.ChatOpenAI (package langchain-openai: ask the human before adding it)."
+"langchain_community.llms.PredictionGuard".msg = "Deprecated. Use langchain_predictionguard.PredictionGuard (package langchain-predictionguard: ask the human before adding it)."
+"langchain_community.llms.SagemakerEndpoint".msg = "Deprecated. Use langchain_aws.llms.SagemakerEndpoint (package langchain-aws: ask the human before adding it)."
+"langchain_community.llms.Together".msg = "Deprecated. Use langchain_together.Together (package langchain-together: ask the human before adding it)."
+"langchain_community.llms.VertexAI".msg = "Deprecated. Use langchain_google_vertexai.VertexAI (package langchain-google-vertexai: ask the human before adding it)."
+"langchain_community.llms.VertexAIModelGarden".msg = "Deprecated. Use langchain_google_vertexai.VertexAIModelGarden (package langchain-google-vertexai: ask the human before adding it)."
+"langchain_community.llms.WatsonxLLM".msg = "Deprecated. Use langchain_ibm.WatsonxLLM (package langchain-ibm: ask the human before adding it)."
+"langchain_community.retrievers.AmazonKendraRetriever".msg = "Deprecated. Use langchain_aws.AmazonKendraRetriever (package langchain-aws: ask the human before adding it)."
+"langchain_community.retrievers.AmazonKnowledgeBasesRetriever".msg = "Deprecated. Use langchain_aws.AmazonKnowledgeBasesRetriever (package langchain-aws: ask the human before adding it)."
+"langchain_community.retrievers.CohereRagRetriever".msg = "Deprecated. Use langchain_cohere.CohereRagRetriever (package langchain-cohere: ask the human before adding it)."
+"langchain_community.retrievers.GoogleDocumentAIWarehouseRetriever".msg = "Deprecated. Use langchain_google_community.DocumentAIWarehouseRetriever (package langchain-google-community: ask the human before adding it)."
+"langchain_community.retrievers.GoogleVertexAIMultiTurnSearchRetriever".msg = "Deprecated. Use langchain_google_community.VertexAIMultiTurnSearchRetriever (package langchain-google-community: ask the human before adding it)."
+"langchain_community.retrievers.GoogleVertexAISearchRetriever".msg = "Deprecated. Use langchain_google_community.VertexAISearchRetriever (package langchain-google-community: ask the human before adding it)."
+"langchain_community.retrievers.WeaviateHybridSearchRetriever".msg = "Deprecated. Use langchain_weaviate.WeaviateVectorStore (package langchain-weaviate: ask the human before adding it)."
+"langchain_community.storage.AstraDBByteStore".msg = "Deprecated. Use langchain_astradb.AstraDBByteStore (package langchain-astradb: ask the human before adding it)."
+"langchain_community.storage.AstraDBStore".msg = "Deprecated. Use langchain_astradb.AstraDBStore (package langchain-astradb: ask the human before adding it)."
+"langchain_community.tools.GoogleCloudTextToSpeechTool".msg = "Deprecated. Use langchain_google_community.TextToSpeechTool (package langchain-google-community: ask the human before adding it)."
+"langchain_community.tools.QuerySQLDataBaseTool".msg = "Deprecated. Use langchain_community.tools.QuerySQLDatabaseTool."
+"langchain_community.tools.TavilyAnswer".msg = "Deprecated. Use langchain_tavily.TavilySearch (package langchain-tavily: ask the human before adding it)."
+"langchain_community.tools.TavilySearchResults".msg = "Deprecated. Use langchain_tavily.TavilySearch (package langchain-tavily: ask the human before adding it)."
+"langchain_community.utilities.ApifyWrapper".msg = "Deprecated. Use langchain_apify.ApifyWrapper (package langchain-apify: ask the human before adding it)."
+"langchain_community.vectorstores.AstraDB".msg = "Deprecated. Use langchain_astradb.AstraDBVectorStore (package langchain-astradb: ask the human before adding it)."
+"langchain_community.vectorstores.AzureCosmosDBNoSqlVectorSearch".msg = "Deprecated. Use langchain_azure_ai.vectorstores.AzureCosmosDBNoSqlVectorSearch (package langchain-azure-ai: ask the human before adding it)."
+"langchain_community.vectorstores.BigQueryVectorSearch".msg = "Deprecated. Use langchain_google_community.BigQueryVectorSearch (package langchain-google-community: ask the human before adding it)."
+"langchain_community.vectorstores.Chroma".msg = "Deprecated. Use langchain_chroma.Chroma (package langchain-chroma: ask the human before adding it)."
+"langchain_community.vectorstores.CouchbaseVectorStore".msg = "Deprecated. Use langchain_couchbase.CouchbaseSearchVectorStore (package langchain-couchbase: ask the human before adding it)."
+"langchain_community.vectorstores.Redis".msg = "Deprecated. Use langchain_redis.RedisVectorStore (package langchain-redis: ask the human before adding it)."
+
+# --- pydantic 2 ---------------------------------------------------------------
+"pydantic.v1".msg = "Pydantic v1 API. Use the v2 API from pydantic directly."
+"pydantic.validator".msg = "Pydantic v1. Use pydantic.field_validator."
+"pydantic.root_validator".msg = "Pydantic v1. Use pydantic.model_validator."
+"pydantic.class_validators".msg = "Pydantic v1. Use pydantic.field_validator or pydantic.model_validator."
+"pydantic.BaseSettings".msg = "Moved. Use pydantic_settings.BaseSettings with SettingsConfigDict."
+"pydantic.BaseConfig".msg = "Pydantic v1. Use model_config = ConfigDict(...)."
+"pydantic.Extra".msg = "Pydantic v1. Use ConfigDict(extra=\"forbid\") (or \"ignore\" / \"allow\")."
+"pydantic.config.Extra".msg = "Pydantic v1. Use ConfigDict(extra=\"forbid\") (or \"ignore\" / \"allow\")."
+"pydantic.parse_obj_as".msg = "Pydantic v1. Use pydantic.TypeAdapter(T).validate_python(data)."
+"pydantic.parse_raw_as".msg = "Pydantic v1. Use pydantic.TypeAdapter(T).validate_json(text)."
+"pydantic.tools".msg = "Pydantic v1. Use pydantic.TypeAdapter."
+"pydantic.schema_of".msg = "Pydantic v1. Use pydantic.TypeAdapter(T).json_schema()."
+"pydantic.schema_json_of".msg = "Pydantic v1. Use json.dumps(pydantic.TypeAdapter(T).json_schema())."
+"pydantic.generics".msg = "Pydantic v1. Subclass BaseModel and typing.Generic[T] directly."
+"pydantic.json".msg = "Pydantic v1. Use model.model_dump(mode=\"json\") or pydantic_core.to_jsonable_python."
+"pydantic.validate_arguments".msg = "Pydantic v1. Use pydantic.validate_call."
+"pydantic.decorator".msg = "Pydantic v1. Use pydantic.validate_call."
+
+# --- openai SDK (1.0 and later) ----------------------------------------------
+"openai.ChatCompletion".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.chat.completions.create(...) or client.responses.create(...)."
+"openai.Completion".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.responses.create(...)."
+"openai.Embedding".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.embeddings.create(...)."
+"openai.Image".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.images.generate(...)."
+"openai.Moderation".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.moderations.create(...)."
+"openai.Audio".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.audio...."
+"openai.File".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.files...."
+"openai.FineTune".msg = "Removed in openai 1.0. Use client = openai.OpenAI(); client.fine_tuning.jobs...."
+"openai.error".msg = "Removed in openai 1.0. Catch the top-level classes: openai.APIError, openai.RateLimitError, ..."
+"openai.api_key".msg = "Do not set module globals. openai.OpenAI() reads OPENAI_API_KEY from the environment."
+
+# --- anthropic SDK -------------------------------------------------------------
+"anthropic.HUMAN_PROMPT".msg = "Removed legacy Text Completions. Use client = anthropic.Anthropic(); client.messages.create(...)."
+"anthropic.AI_PROMPT".msg = "Removed legacy Text Completions. Use client = anthropic.Anthropic(); client.messages.create(...)."
+
+# --- HTTP: httpx2 replaced httpx (openai, starlette and httpx2 itself agree) ---
+"httpx".msg = "Replaced by httpx2 (same API). Use httpx2.AsyncClient / httpx2.Client."
+"requests".msg = "Blocking and not in this stack. Use httpx2.AsyncClient (or httpx2.Client outside async code)."
+
+# --- FastAPI / Starlette / uvicorn ------------------------------------------
+"fastapi.testclient".msg = "Test through httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=\"http://test\"), with the lifespan run by the fixture."
+"starlette.testclient".msg = "Test through httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=\"http://test\"), with the lifespan run by the fixture."
+"fastapi.status.HTTP_413_REQUEST_ENTITY_TOO_LARGE".msg = "Renamed. Use status.HTTP_413_CONTENT_TOO_LARGE."
+"fastapi.status.HTTP_414_REQUEST_URI_TOO_LONG".msg = "Renamed. Use status.HTTP_414_URI_TOO_LONG."
+"fastapi.status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE".msg = "Renamed. Use status.HTTP_416_RANGE_NOT_SATISFIABLE."
+"fastapi.status.HTTP_422_UNPROCESSABLE_ENTITY".msg = "Renamed. Use status.HTTP_422_UNPROCESSABLE_CONTENT."
+"starlette.status.HTTP_413_REQUEST_ENTITY_TOO_LARGE".msg = "Renamed. Use status.HTTP_413_CONTENT_TOO_LARGE."
+"starlette.status.HTTP_414_REQUEST_URI_TOO_LONG".msg = "Renamed. Use status.HTTP_414_URI_TOO_LONG."
+"starlette.status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE".msg = "Renamed. Use status.HTTP_416_RANGE_NOT_SATISFIABLE."
+"starlette.status.HTTP_422_UNPROCESSABLE_ENTITY".msg = "Renamed. Use status.HTTP_422_UNPROCESSABLE_CONTENT."
+"httpx2.codes.REQUEST_ENTITY_TOO_LARGE".msg = "Renamed. Use httpx2.codes.CONTENT_TOO_LARGE."
+"httpx2.codes.REQUEST_URI_TOO_LONG".msg = "Renamed. Use httpx2.codes.URI_TOO_LONG."
+"httpx2.codes.REQUESTED_RANGE_NOT_SATISFIABLE".msg = "Renamed. Use httpx2.codes.RANGE_NOT_SATISFIABLE."
+"httpx2.codes.UNPROCESSABLE_ENTITY".msg = "Renamed. Use httpx2.codes.UNPROCESSABLE_CONTENT."
+"fastapi.responses.ORJSONResponse".msg = "Deprecated. Return a Pydantic model (or set response_model); FastAPI serializes it to JSON itself."
+"fastapi.responses.UJSONResponse".msg = "Deprecated. Return a Pydantic model (or set response_model); FastAPI serializes it to JSON itself."
+"fastapi.openapi.utils.generate_operation_id".msg = "Deprecated and unused by FastAPI. Set operation_id on the route if you need one."
+"fastapi.utils.generate_operation_id_for_path".msg = "Deprecated and unused by FastAPI. Set operation_id on the route if you need one."
+"starlette.concurrency.run_until_first_complete".msg = "Deprecated. Use an anyio task group."
+"starlette.middleware.wsgi".msg = "Deprecated. Ask the human: the replacement is the a2wsgi package."
+"uvicorn.workers".msg = "Deprecated. Ask the human: the replacement is the uvicorn-worker package."
+"uvicorn.main.ServerState".msg = "Moved. Use uvicorn.server.ServerState."
+
+# --- SQLAlchemy 2.x only: no 1.x patterns ------------------------------------
+# 2.x still runs most of the 1.x API without a warning. ty catches select([...]),
+# engine.execute, MetaData(bind=...) and string loader options; these bans catch
+# the 1.x names. session.query(...) is a method, so AGENTS.md section 4 covers it.
+"sqlalchemy.ext.declarative".msg = "Moved in 2.0. Subclass sqlalchemy.orm.DeclarativeBase."
+"sqlalchemy.orm.declarative_base".msg = "1.x style. Subclass sqlalchemy.orm.DeclarativeBase and use Mapped[...] / mapped_column()."
+"sqlalchemy.orm.as_declarative".msg = "1.x style. Subclass sqlalchemy.orm.DeclarativeBase."
+"sqlalchemy.orm.DeclarativeMeta".msg = "1.x style. Subclass sqlalchemy.orm.DeclarativeBase."
+"sqlalchemy.orm.declarative_mixin".msg = "Deprecated in 2.1 (only the removed mypy plugin used it). Delete the decorator; a plain mixin class works."
+"sqlalchemy.orm.mapper".msg = "1.x classical mapping. Subclass sqlalchemy.orm.DeclarativeBase."
+"sqlalchemy.Column".msg = "1.x ORM style. In models write `name: Mapped[str] = mapped_column(String(50))`. Column is only for Core Table(...) definitions: ask the human first."
+"sqlalchemy.schema.Column".msg = "1.x ORM style. In models write `name: Mapped[str] = mapped_column(String(50))`. Column is only for Core Table(...) definitions: ask the human first."
+"sqlalchemy.sql.schema.Column".msg = "1.x ORM style. In models write `name: Mapped[str] = mapped_column(String(50))`. Column is only for Core Table(...) definitions: ask the human first."
+"sqlalchemy.orm.Query".msg = "1.x Query API. Use select(...) with session.scalars(...) / session.execute(...)."
+"sqlalchemy.orm.query".msg = "1.x Query API. Use select(...) with session.scalars(...) / session.execute(...)."
+"sqlalchemy.future".msg = "1.4 bridge module. Import select, create_engine, ... from sqlalchemy directly."
+"sqlalchemy.orm.backref".msg = "1.x style. Use relationship(..., back_populates=...) on both sides."
+"sqlalchemy.orm.relation".msg = "Removed. Use sqlalchemy.orm.relationship with back_populates."
+"sqlalchemy.orm.eagerload".msg = "Removed. Use selectinload() for collections or joinedload() for single objects."
+"sqlalchemy.orm.subqueryload".msg = "Legacy loader. Use selectinload()."
+"sqlalchemy.orm.noload".msg = "Deprecated in 2.1 (returns wrong results). Use raiseload() or lazyload()."
+"sqlalchemy.orm.contains_alias".msg = "Deprecated since 1.4 and not needed. Use select(...).from_statement() or aliased()."
+"sqlalchemy.orm.dynamic_loader".msg = "Legacy dynamic loader. Use WriteOnlyMapped[...] with relationship()."
+"sqlalchemy.orm.DynamicMapped".msg = "Legacy dynamic loader. Use sqlalchemy.orm.WriteOnlyMapped."
+"sqlalchemy.orm.collections.attribute_mapped_collection".msg = "Renamed in 2.0. Use sqlalchemy.orm.attribute_keyed_dict."
+"sqlalchemy.orm.collections.column_mapped_collection".msg = "Renamed in 2.0. Use sqlalchemy.orm.column_keyed_dict."
+"sqlalchemy.orm.collections.mapped_collection".msg = "Renamed in 2.0. Use sqlalchemy.orm.keyfunc_mapping."
+"sqlalchemy.orm.compile_mappers".msg = "Removed. Use sqlalchemy.orm.configure_mappers."
+"sqlalchemy.engine.reflection.Inspector".msg = "Do not build an Inspector. Use sqlalchemy.inspect(engine)."
+"sqlalchemy.engine.ResultProxy".msg = "1.x name. Use sqlalchemy.engine.CursorResult (or Result)."
+"sqlalchemy.engine.RowProxy".msg = "Removed. Use sqlalchemy.engine.Row."
+"sqlalchemy.engine.LegacyRow".msg = "Removed. Use sqlalchemy.engine.Row."
+"sqlalchemy.databases".msg = "Removed. Use sqlalchemy.dialects."
+
+# --- docling 2.x / docling-core ----------------------------------------------
+# ty catches most docling changes (renamed methods and keywords). These are the
+# names it cannot see, or that docling marks deprecated.
+"docling.datamodel.document.DocumentConversionInput".msg = "Removed (docling v1). Pass the path or URL straight to DocumentConverter().convert(source) or .convert_all(sources)."
+"docling.datamodel.base_models.PipelineOptions".msg = "docling v1 style. Use PdfPipelineOptions from docling.datamodel.pipeline_options, passed as DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=...)})."
+"docling.pipeline.standard_model_pipeline".msg = "Removed (docling v1). Use docling.pipeline.standard_pdf_pipeline.StandardPdfPipeline."
+"docling.pipeline.legacy_standard_pdf_pipeline".msg = "Deprecated. Use docling.pipeline.standard_pdf_pipeline.StandardPdfPipeline."
+"docling.backend.docling_parse_backend.DoclingParseDocumentBackend".msg = "Deprecated. Use docling.backend.docling_parse_backend.ThreadedDoclingParseDocumentBackend."
+"docling.backend.docling_parse_v2_backend".msg = "Deprecated. Use docling.backend.docling_parse_backend.ThreadedDoclingParseDocumentBackend."
+"docling.backend.docling_parse_v4_backend".msg = "Deprecated. Use docling.backend.docling_parse_backend.ThreadedDoclingParseDocumentBackend."
+"docling.datamodel.pipeline_options.LayoutOptions".msg = "Deprecated. Use LayoutObjectDetectionOptions.from_preset(\"layout_heron_default\") from docling.datamodel.pipeline_options."
+"docling.models.stages.layout.layout_model.LayoutModel".msg = "Deprecated. Configure layout with LayoutObjectDetectionOptions instead of building the model yourself."
+"docling.datamodel.pipeline_options.OcrEngine".msg = "Deprecated. Pass an OCR options object: PdfPipelineOptions(ocr_options=EasyOcrOptions(...)) (or RapidOcrOptions, TesseractCliOcrOptions, ...)."
+"docling.datamodel.pipeline_options_vlm_model.HuggingFaceVlmOptions".msg = "Deprecated. Use VlmConvertOptions.from_preset(...) from docling.datamodel.pipeline_options."
+"docling.datamodel.chart_extraction_options.ChartExtractionModelOptions".msg = "Deprecated. Use ChartExtractionVlmEngineOptions.from_preset(\"granite_vision_v4\")."
+"docling_core.types.legacy_doc".msg = "Removed legacy document model (shim only). Use docling_core.types.doc.DoclingDocument."
+"docling_core.types.Document".msg = "Removed legacy document model. Use docling_core.types.doc.DoclingDocument."
+"docling_core.types.doc.OrderedList".msg = "Deprecated. Use docling_core.types.doc.ListGroup."
+"docling_core.types.doc.page.PdfLine".msg = "Deprecated. Use docling_core.types.doc.page.PdfShape."
+"docling_core.utils.file.resolve_file_source".msg = "Deprecated. Use resolve_source_to_path() or resolve_source_to_stream() from docling_core.utils.file."
+
+# --- deepeval 4.x ---------------------------------------------------------------
+"deepeval.test_case.LLMTestCaseParams".msg = "Renamed. Use deepeval.test_case.SingleTurnParams."
+"deepeval.test_case.TurnParams".msg = "Renamed. Use deepeval.test_case.MultiTurnParams."
+"deepeval.test_case.ConversationalTestCaseParams".msg = "Removed. Use deepeval.test_case.MultiTurnParams."
+"deepeval.test_case.Message".msg = "Removed. Build ConversationalTestCase(turns=[Turn(role=..., content=...)])."
+"deepeval.models.GPTModel".msg = "Renamed. Use deepeval.models.OpenAIModel."
+"deepeval.metrics.RagasMetric".msg = "Removed. Use deepeval's own RAG metrics: AnswerRelevancyMetric, FaithfulnessMetric, ContextualPrecisionMetric, ContextualRecallMetric, ContextualRelevancyMetric."
+"deepeval.metrics.LatencyMetric".msg = "Removed from deepeval. Measure latency in your own code."
+"deepeval.metrics.CostMetric".msg = "Removed from deepeval. Track cost in your own code."
+"deepeval.run_test".msg = "Removed. Use deepeval.assert_test (in pytest) or deepeval.evaluate."
+
+# --- chromadb 1.x -----------------------------------------------------------------
+"chromadb.Client".msg = "Old style: Settings(chroma_db_impl=..., persist_directory=...) is silently ignored. Use chromadb.PersistentClient(path=...), EphemeralClient() or HttpClient(...)."
+"chromadb.utils.embedding_functions.Bm25EmbeddingFunction".msg = "Deprecated. Use chromadb.utils.embedding_functions.ChromaBm25EmbeddingFunction."
+
+# --- more langgraph 1.x ---------------------------------------------------------
+"langgraph.graph.Graph".msg = "Removed. Use langgraph.graph.StateGraph."
+"langgraph.checkpoint.MemorySaver".msg = "Old path. Use langgraph.checkpoint.memory.InMemorySaver."
+"langgraph.pregel.Channel".msg = "Removed. Build graphs with langgraph.graph.StateGraph."
+"langgraph.constants.Send".msg = "Moved. Use langgraph.types.Send."
+"langgraph.constants.Interrupt".msg = "Moved. Use langgraph.types.Interrupt."
+"langgraph.errors.NodeInterrupt".msg = "Deprecated. Call langgraph.types.interrupt(...) inside the node."
+"langgraph.prebuilt.ValidationNode".msg = "Deprecated since langgraph 1.0. Use langchain.agents.create_agent with tool error handling."
+
 # ------------------------------------------------------------------ ty ----
 [tool.ty.environment]
 python-version = "3.12"
@@ -87,4 +366,23 @@ error-on-warning = true
 strict = true
 testpaths = ["tests"]
 addopts = ["-ra", "--import-mode=importlib"]
-filterwarnings = ["error"]  # any warning fails the run
+filterwarnings = [
+    "error",  # any warning fails the run
+    # langchain-community warns on import that it is sunset (no longer maintained).
+    # It still works and is allowed, so ignore only that one message.
+    "ignore:`langchain-community` is being sunset:DeprecationWarning",
+]
+
+# ------------------------------------------------------------------ uv ----
+# CPU-only PyTorch for Docling's models. The PyPI build of torch pulls in ~3 GB
+# of CUDA libraries that are useless without a GPU. uv applies these sources
+# only to direct dependencies, so torch and torchvision are listed in
+# [project] dependencies even though only Docling uses them.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

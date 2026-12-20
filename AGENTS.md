@@ -10,7 +10,7 @@ Rules for coding agents in this repo. Read all of it before every task.
 3. Get the full gate green before every commit. Fix the code, never the check.
 4. Never change an approved feature file. Never edit, skip or delete a test you did not
    write in this cycle. Never write code that only exists to make a specific test pass.
-5. Never edit an off-limits file (section 5), add a dependency or add a suppression comment
+5. Never edit an off-limits file (section 6), add a dependency or add a suppression comment
    without a yes from the human. For a dependency, name it, its version and why.
 6. If anything is unclear, or a rule blocks you, stop and ask. Stopping is always allowed
    and never counts as failing.
@@ -21,17 +21,31 @@ Rules for coding agents in this repo. Read all of it before every task.
 8. Always use the shell to find today's date (`date +%F`). Never rely on the date in your
    context or on your training knowledge. Do this before anything that needs a date, such
    as installing or adding a package, or writing a "verified on" date.
+9. Your memory of a library's API is probably wrong for the version this repo uses. Most of
+   what you learned is from older versions. Before you write or change code that calls a
+   third-party package, look up its locked version and check every import and call against
+   the installed source (section 5). Never write a third-party call from memory alone.
+10. Never change a package's version to make your code fit. Make the code fit the locked
+    version. If you think the version itself is the problem, stop and ask.
 
 Starter Stack (pinned in `pyproject.toml`, verified 2026-12-19): Python 3.12+, uv 0.11.32,
 ruff 0.17.8, ty 1.5.0, pytest 9.2.0. All tool config lives in `pyproject.toml`.
 
 ## 1. Commands
 
-Always go through `uv run`. Never call `pip`, `python`, `pytest`, `ruff` or `ty` directly.
+Always go through `uv run`. Never call `pip`, `uv pip`, `python`, `pytest`, `ruff` or `ty`
+directly. To change dependencies, ask the human (Hard rule 5); only an approved `uv add`
+or `uv remove` may change them. `uv run python -c` and `uv run python -m pydoc` are allowed
+for the lookups in section 5.
 
 | Purpose | Command |
 |---|---|
 | Install / sync deps | `uv sync` |
+| Locked versions of direct deps | `uv tree --depth 1` |
+| Installed version of one package | `uv run python -c "import importlib.metadata as m; print(m.version('<pkg>'))"` |
+| Check an import exists | `uv run python -c "from <pkg>.<module> import <Name>"` |
+| Real signature and docstring | `uv run python -m pydoc <pkg>.<module>.<Name>` |
+| Where a package's source is | `uv run python -c "import <pkg>; print(<pkg>.__file__)"` |
 | Format | `uv run ruff format .` |
 | Lint | `uv run ruff check .` |
 | Lint, auto-fix safe issues | `uv run ruff check --fix .` |
@@ -52,6 +66,8 @@ Finish and commit one feature before starting the next.
 
 1. **Restate.** Write the task in one sentence and its acceptance criteria as a checklist.
    List the files you expect to touch. If you cannot write clear criteria, stop and ask.
+   List every third-party package the change will import, each with its locked version
+   from `uv tree --depth 1` (section 5, step 1).
 2. **Feature file.** Write `tests/features/<feature>.feature`: one `Feature`, one `Scenario`
    per acceptance criterion, each in plain `Given` / `When` / `Then` steps a non-programmer
    can read. Write no tests and no code yet.
@@ -63,13 +79,14 @@ Finish and commit one feature before starting the next.
    scenario must fail because the behavior is missing, not because of an import error or
    typo. Save the failing output.
 5. **Green.** Write the smallest real change that makes one scenario pass. Repeat for each.
+   Check every third-party import and call with section 5 before you write it.
 6. **Gate.** Run the gate. Re-run all of it after every fix until it is fully green.
 7. **Check size.** Run `git diff --shortstat HEAD`. The limit is **3 source files** and
    **150 changed lines**, tests and feature files included. Over it? Stop and ask.
 8. **Commit.** `git add` only the files you changed, then
    `git commit -m "<type>: <what changed>"` (type: `feat`, `fix`, `test`, `refactor`, `docs`).
    Never use `--no-verify`. Do not push unless told to.
-9. **Report** with the template in section 7, then stop and wait.
+9. **Report** with the template in section 8, then stop and wait.
 
 A feature file and its tests:
 
@@ -105,7 +122,9 @@ Explain in two or three sentences and wait for an answer if:
 2. A scenario cannot be built as written. Propose a change to the feature file.
 3. The change goes over the size limit in section 2, step 7. Propose how to split it.
 4. You would rename or remove a public function, class, module or CLI option.
-5. The same gate failure survives 3 fix attempts (section 6).
+5. The same gate failure survives 3 fix attempts (section 7).
+6. A third-party API you need does not exist in the locked version, or section 5 does not
+   settle how to call it. Say what you looked up and what you found.
 
 ## 4. Code rules
 
@@ -132,8 +151,75 @@ ruff and ty enforce type hints, no `Any`, no `typing.cast`, absolute imports, an
    One test module per feature file: `tests/test_<feature>.py`. One test per scenario,
    named `test_<scenario_in_snake_case>`, with `Scenario: <exact name>` as its docstring and
    each `Given` / `When` / `Then` line copied as a comment above the code that does it.
+6. **Mocks must match the real API.** Never use a bare `Mock()` or `MagicMock()` for a
+   third-party object: it accepts any method name and any keyword, so tests pass against
+   an API that does not exist. Use `create_autospec(RealClass, instance=True)` or
+   `patch("<pkg>.<module>.<Name>", autospec=True)` from `unittest.mock`, so a wrong name or
+   keyword fails the test. Prefer a real object or a small typed fake over any mock.
+7. **Follow banned-API messages.** When ruff reports `TID251` (banned API), its message says
+   what to use instead. Use that. Never import the banned name another way.
+8. **Pass library options as literal keyword arguments.** ty checks every keyword you pass
+   to a third-party function or options class, which is how it catches renamed parameters.
+   It cannot check options passed any other way, and some libraries (docling's pipeline
+   options, chromadb's `Settings`) silently drop names they do not know, so a stale option
+   runs and does nothing. Write `PdfPipelineOptions(do_ocr=False, do_table_structure=True)`.
+   Never build a third-party object from a dict (`Options(**cfg)`,
+   `Options.model_validate({...})`), and never set its fields with `setattr` or by string
+   name. If settings come from config, map each field explicitly:
+   `PdfPipelineOptions(do_ocr=settings.do_ocr)`.
+9. **SQLAlchemy 2.x style only.** SQLAlchemy 2 still runs most of the 1.x API without a
+   warning, so these are rules, not checks:
+   - Query with `select(...)` and `session.scalars(...)` or `session.execute(...)`. Never
+     `session.query(...)`.
+   - Models subclass `DeclarativeBase`, with `name: Mapped[str] = mapped_column(...)`.
+   - Relationships use `back_populates=` on both sides. Never `backref=`. For large
+     collections use `WriteOnlyMapped[...]`, never `lazy="dynamic"`.
+   - In async code use `create_async_engine`, `async_sessionmaker` and `AsyncSession`, built
+     once in the lifespan. Never pass `autocommit=` to a session or sessionmaker.
+   - Raw SQL goes through `text("...")` with bound parameters. Never pass a plain string to
+     `execute`.
 
-## 5. Off-limits files
+## 5. Third-party packages: check the installed version, not your memory
+
+Do these steps for every third-party package your change imports, before you write code
+that uses it. Use the exact commands. "Check the docs" from memory does not count.
+
+1. **Find the locked version.** Run `uv tree --depth 1`. Write each package and version you
+   will use into your restated task (section 2, step 1).
+2. **Read the human's notes.** If `docs/library-notes.md` exists, read the part for each
+   package you use. Its "use" and "never" lists override your memory.
+3. **Check every name exists.** Before you write an import, run it:
+   `uv run python -c "from pydantic import BaseModel, ConfigDict"`.
+   If it fails, the API changed. Do not try other import paths from memory. Go to step 4.
+4. **Read the real signature and docstring** of every function, method or class you call:
+   `uv run python -m pydoc pydantic.BaseModel.model_dump`.
+   Use only the parameter names and return type it shows.
+5. **Read the source when pydoc is not enough.** Find the package folder with
+   `uv run python -c "import pydantic; print(pydantic.__file__)"`, then search inside that
+   folder, for example `grep -rn "def model_dump" <that folder>`. Reading `.venv` is allowed.
+   Never edit anything in `.venv`.
+6. **Check what changed when the version is new to you.** If the locked major version is
+   not the one you know best, look for a changelog or migration guide in the package's
+   folder or its `.dist-info` folder next to it, or ask the human for a link. Never use
+   docs, examples or blog posts written for a different version.
+
+**These errors mean you used an API from a different version.** They are not ordinary bugs:
+
+- `ImportError` or `ModuleNotFoundError` for a third-party name
+- `AttributeError` on a third-party object
+- `TypeError: ... unexpected keyword argument` or `missing ... required argument` from a
+  third-party call
+- any `DeprecationWarning` (the gate turns every warning into an error)
+- ty's `import-not-found`, `possibly-missing-import`, `missing-attribute`,
+  `unknown-argument`, `missing-argument`, `invalid-argument-type`, `no-matching-overload`,
+  `pydantic-discarded-extra-argument` or `deprecated` on a third-party name
+- ruff's `TID251` (banned API): its message names the replacement
+
+When you see one, your next action must be step 4 or step 5 for that exact name. Never
+guess another spelling, import path or keyword. In your report, give the command you ran
+and the line of output or source that told you the right call.
+
+## 6. Off-limits files
 
 Do not edit these unless the human asks for that exact change:
 
@@ -141,17 +227,21 @@ Do not edit these unless the human asks for that exact change:
 - `uv.lock` (changes only through an approved `uv add` or `uv remove`)
 - CI and hook config (`.github/`, pre-commit)
 - `AGENTS.md`
+- `docs/library-notes.md` (suggest additions in your report's Notes line instead)
+- Anything in `.venv/` (read it, never edit it)
 - Any feature file the human has approved
 - Any test you did not write in this cycle
 
-## 6. When stuck
+## 7. When stuck
 
 1. Read the full error output. Fix the first error first.
 2. After **3 failed attempts** on the same failure, stop. Do not keep stacking changes.
 3. Never `git reset --hard`, delete files or edit config to make an error go away.
 4. Report the exact command, the trimmed error, what you tried and your best guess. Then wait.
+5. For a third-party API error, an attempt counts only if it follows a section 5 lookup
+   (step 4 or 5). Write which command you ran or which file and line you read.
 
-## 7. Definition of done
+## 8. Definition of done
 
 A feature is done only when every box is true:
 
@@ -161,6 +251,8 @@ A feature is done only when every box is true:
 - [ ] No approved feature file, and no test you did not write this cycle, was changed.
 - [ ] No code exists only to make a specific test pass.
 - [ ] No off-limits file, dependency or suppression changed without a yes.
+- [ ] Every third-party import and call was checked against the locked version with the
+      commands in section 5, and no test mocks a third-party object without `autospec`.
 - [ ] Within 3 source files and 150 lines, or the human approved more.
 - [ ] One commit with a clear message and nothing unrelated in it.
 
@@ -172,6 +264,8 @@ Feature file: <path>, approved by the human
 Red: <the failing pytest summary from before any code was written>
 Done: <acceptance criteria, each checked>
 Files changed: <list> (<git diff --shortstat output>)
+Library APIs: <pkg>==<version> for each package used; each new import or call checked
+  with <command> (or "no third-party calls changed")
 Gate: format <output> | check <output> | ty <output> | pytest <output>
 Test-specific code: none, or list each branch that exists only for a test
 Commit: <hash> <message>
