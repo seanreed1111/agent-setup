@@ -117,6 +117,8 @@ AGENTS.md expects a `pyproject.toml` that turns on the strict ruff, ty and pytes
 target-version = "py312"
 line-length = 100
 src = ["src"]
+# Check first-party code only. Third-party code is resolved from .venv.
+include = ["pyproject.toml", "src/**/*.py"]
 
 [tool.ruff.lint]
 # Strategy: everything on, then a short list of justified ignores.
@@ -142,6 +144,9 @@ ignore = [
     "D",        # test names are the documentation
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["my_app"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
@@ -154,6 +159,9 @@ ban-relative-imports = "all"
 # ------------------------------------------------------------------ ty ----
 [tool.ty.environment]
 python-version = "3.12"
+
+[tool.ty.src]
+include = ["src"]
 
 [tool.ty.rules]
 # Every rule is an error, including rules that are off or warn-only by

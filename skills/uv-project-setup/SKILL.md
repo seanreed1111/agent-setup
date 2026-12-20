@@ -96,6 +96,8 @@ Use the `[tool.ruff]`, `[tool.ty]` and `[tool.pytest]` sections of [`pyproject-s
 - **ty:** `[tool.ty.rules] all = "error"` (the strictest it allows), `respect-type-ignore-comments = false`, `error-on-warning = true`.
 - **pytest:** the native `[tool.pytest]` table (pytest 9), not `[tool.pytest.ini_options]`: `strict = true`, `testpaths = ["src"]`, `addopts = ["-ra", "--import-mode=importlib"]`, `filterwarnings = ["error"]`. Leave `bdd_features_base_dir` unset.
 
+The file already limits ruff and ty to first-party code (`include = ["pyproject.toml", "src/**/*.py"]`, `known-first-party`, `[tool.ty.src] include = ["src"]`); third-party code is resolved from `.venv` and never checked. Change `known-first-party = ["workspace"]` to the project's package name.
+
 For a project that uses LangChain, FastAPI, Docling and similar libraries, use [`pyproject-large.toml`](../../pyproject-large.toml) instead: the same settings plus a `banned-api` list of old library calls.
 
 Check the current ty docs for the available rules and options rather than guessing.
