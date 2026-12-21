@@ -5,7 +5,7 @@ description: Read this when you install or upgrade gitleaks on WSL, add a .gitle
 
 # Gitleaks install and setup on WSL
 
-This guide installs gitleaks on WSL (Ubuntu) from the official release binary, then sets it up to block secrets from being committed. It covers four things: installing a pinned, checksum-verified binary; a `.gitleaks.toml` (bundled as `gitleaks.toml`) that adds Mistral key rules and lets test fixtures through when their fake secrets contain `FAKEFAKEFAKE`; a git pre-commit hook that scans every commit; and how to scan a repo by hand.
+This guide installs gitleaks on WSL (Ubuntu) from the official release binary, then sets it up to block secrets from being committed. It covers four things: installing a pinned, checksum-verified binary; a `.gitleaks.toml` (bundled as `gitleaks.toml`) that adds Mistral, AI-provider and password rules and lets test fixtures through when their fake secrets contain `FAKEFAKEFAKE`; a git pre-commit hook that scans every commit; and how to scan a repo by hand.
 
 Version used: **gitleaks 8.30.1** (latest release as of 2026-12-19).
 
@@ -60,11 +60,12 @@ On an ARM machine (`uname -m` prints `aarch64`), use `linux_arm64` in place of `
 
 ## 2. Add the config file
 
-This step adds a `.gitleaks.toml` at the root of your repo. The config is bundled with this skill as [`gitleaks.toml`](gitleaks.toml). It does three things:
+This step adds a `.gitleaks.toml` at the root of your repo. The config is bundled with this skill as [`gitleaks.toml`](gitleaks.toml). It does four things:
 
 - keeps every built-in gitleaks rule (Anthropic, OpenAI, GitHub, AWS and hundreds more);
-- adds two Mistral rules, which gitleaks doesn't have built in: current keys that start with `mstrl` (no fixed length), and the older 32-character keys when they sit next to the word `mistral`;
-- lets a finding through when the secret itself contains `FAKEFAKEFAKE`, between the `--- BEGIN FAKE-KEY ALLOWLIST ---` and `--- END FAKE-KEY ALLOWLIST ---` markers.
+- adds rules for what the built-in ones miss: Mistral keys (gitleaks has no Mistral rule), other AI providers' keys (`sk-` keys such as DeepSeek and OpenRouter, Groq, xAI, Replicate, LangSmith, Tavily, Pinecone, Fireworks), Azure storage keys, and passwords in connection URLs or quoted password assignments;
+- lets a finding through when the secret itself contains `FAKEFAKEFAKE`, between the `--- BEGIN FAKE-KEY ALLOWLIST ---` and `--- END FAKE-KEY ALLOWLIST ---` markers;
+- lets Claude Code `anthropic-beta` feature names (lowercase words and a date, such as `interleaved-thinking-2025-05-14`) through the `generic-api-key` rule only, since session transcripts are full of them.
 
 The rule for tests is simple: any fake password, secret or API key a test needs must contain `FAKEFAKEFAKE`. Keep the provider's real shape (prefix, length, characters) and fill the rest with random characters, for example:
 
@@ -93,7 +94,7 @@ useDefault = true
 
 It makes the file **add to** gitleaks' built-in config instead of replacing it, in both directions:
 
-- **Detection rules:** all of gitleaks' built-in rules (OpenAI, Anthropic, GitHub, AWS and hundreds more), plus the file's own rules (the two Mistral rules).
+- **Detection rules:** all of gitleaks' built-in rules (OpenAI, Anthropic, GitHub, AWS and hundreds more), plus the file's own rules (Mistral, other AI providers, Azure storage keys, passwords).
 - **Exclusions (allowlists):** all of gitleaks' built-in exclusions, plus the file's own (`FAKEFAKEFAKE`).
 
 Without `[extend]`, gitleaks uses **only** what is written in the file. Every built-in rule is gone, and only the Mistral rules are left, so OpenAI, GitHub and AWS keys go through.

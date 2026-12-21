@@ -29,7 +29,7 @@ Weaker coding agents tend to wander: they misread what was asked, change too muc
 | `skills/checking-installed-package-apis/` | For the agent: the installed `.venv` packages are the only APIs it may use, with one lookup command per question and what to do when a name or package is missing. |
 | `skills/running-commands-with-the-openai-api-key/settings.py` | The pydantic-settings module that guide uses: reads `OPENAI_API_KEY` from the environment only and exits with a fix message when it is missing. Copy it into `src/<pkg>/`. |
 | `skills/running-commands-with-the-mistral-api-key/settings.py` | The Mistral version of that module: reads `MISTRAL_API_KEY` from the environment only. Copy it into `src/<pkg>/`. |
-| `skills/gitleaks-install-instructions/gitleaks.toml` | The gitleaks config that guide uses: gitleaks' built-in rules plus Mistral key rules, with `FAKEFAKEFAKE` test keys allowed. Copy it to the repo root as `.gitleaks.toml`. |
+| `skills/gitleaks-install-instructions/gitleaks.toml` | The gitleaks config that guide uses: gitleaks' built-in rules plus Mistral, other AI-provider and password rules, with `FAKEFAKEFAKE` test keys and Claude Code beta names allowed. Copy it to the repo root as `.gitleaks.toml`. |
 
 The guides are agent-neutral skills, one folder each under `skills/` with a `SKILL.md` and frontmatter; see `skills/README.md`.
 
